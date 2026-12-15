@@ -1,0 +1,334 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { PhotoViewer } from "@/components/PhotoViewer";
+import { StatusBadge } from "@/components/StatusBadge";
+import { compressPhoto } from "@/lib/compress";
+import { formatDateTimeKo } from "@/lib/date";
+import { createClient } from "@/lib/supabase/client";
+import { buildPhotoPath, MAX_PHOTOS, removePhotos, uploadPhoto } from "@/lib/storage";
+import type { Status } from "@/lib/status";
+
+export type ExistingSubmission = {
+  updatedAt: string;
+  items: { event_item_id: number; sale_price: number; status: Status }[];
+  photos: { id: number; url: string }[];
+  locked: boolean;
+};
+
+type NewPhoto = { key: string; file: File; preview: string };
+
+// 저장 후 새로고침되면 폼이 다시 만들어지므로, 완료 메시지를 잠시 여기에 보관
+let flashMessage: string | null = null;
+
+const formatPrice = (digits: string) =>
+  digits ? Number(digits).toLocaleString("ko-KR") : "";
+
+export function StoreForm({
+  date,
+  storeCode,
+  items,
+  existing,
+}: {
+  date: string;
+  storeCode: string;
+  items: { id: number; name: string }[];
+  existing: ExistingSubmission | null;
+}) {
+  const router = useRouter();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const locked = existing?.locked ?? false;
+
+  const [checked, setChecked] = useState<Set<number>>(
+    () => new Set(existing?.items.map((i) => i.event_item_id)),
+  );
+  const [prices, setPrices] = useState<Record<number, string>>(() =>
+    Object.fromEntries(existing?.items.map((i) => [i.event_item_id, String(i.sale_price)]) ?? []),
+  );
+  const [keptPhotos, setKeptPhotos] = useState(existing?.photos ?? []);
+  const [newPhotos, setNewPhotos] = useState<NewPhoto[]>([]);
+  const [viewer, setViewer] = useState<string[] | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(() => flashMessage);
+  useEffect(() => {
+    flashMessage = null;
+  }, []);
+
+  const statusById = new Map(existing?.items.map((i) => [i.event_item_id, i.status]));
+  const photoCount = keptPhotos.length + newPhotos.length;
+  const busy = progress !== null;
+
+  function toggleItem(id: number) {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function addFiles(files: FileList | null) {
+    if (!files) return;
+    const room = MAX_PHOTOS - photoCount;
+    const list = Array.from(files).filter((f) => f.type.startsWith("image/") || f.type === "");
+    if (list.length > room) {
+      setError(`사진은 최대 ${MAX_PHOTOS}장까지 올릴 수 있습니다. (${room}장 더 추가 가능)`);
+    } else {
+      setError(null);
+    }
+    const added = list.slice(0, Math.max(0, room)).map((file) => ({
+      key: `${file.name}-${file.size}-${Math.random()}`,
+      file,
+      preview: URL.createObjectURL(file),
+    }));
+    setNewPhotos((prev) => [...prev, ...added]);
+    if (fileInput.current) fileInput.current.value = "";
+  }
+
+  function removeNew(key: string) {
+    setNewPhotos((prev) => {
+      const target = prev.find((p) => p.key === key);
+      if (target) URL.revokeObjectURL(target.preview);
+      return prev.filter((p) => p.key !== key);
+    });
+  }
+
+  async function submit() {
+    setError(null);
+    setSuccess(null);
+    const selected = items.filter((i) => checked.has(i.id));
+    if (selected.length === 0) return setError("판매한 상품을 1개 이상 체크해 주세요.");
+    const missing = selected.filter((i) => !prices[i.id]);
+    if (missing.length > 0) {
+      return setError(`판매가를 입력해 주세요: ${missing.map((i) => i.name).join(", ")}`);
+    }
+    if (photoCount === 0) return setError("인증 사진을 1장 이상 올려 주세요.");
+
+    const supabase = createClient();
+    const uploaded: string[] = [];
+    try {
+      for (let i = 0; i < newPhotos.length; i++) {
+        setProgress(`사진 업로드 중 (${i + 1}/${newPhotos.length})`);
+        let blob: Blob;
+        try {
+          blob = await compressPhoto(newPhotos[i].file);
+        } catch {
+          throw new Error(
+            `${newPhotos[i].file.name} 사진을 읽을 수 없습니다. JPG/PNG 사진으로 다시 선택해 주세요.`,
+          );
+        }
+        const path = buildPhotoPath(date, storeCode);
+        await uploadPhoto(supabase, path, blob);
+        uploaded.push(path);
+      }
+
+      setProgress("저장 중…");
+      const keptIds = new Set(keptPhotos.map((p) => p.id));
+      const removeIds = (existing?.photos ?? []).filter((p) => !keptIds.has(p.id)).map((p) => p.id);
+      const { data: removedPaths, error: rpcError } = await supabase.rpc("save_submission", {
+        p_date: date,
+        p_items: selected.map((i) => ({ event_item_id: i.id, sale_price: Number(prices[i.id]) })),
+        p_add_paths: uploaded,
+        p_remove_photo_ids: removeIds,
+      });
+      if (rpcError) throw new Error(rpcError.message);
+      await removePhotos(supabase, (removedPaths as string[] | null) ?? []);
+
+      newPhotos.forEach((p) => URL.revokeObjectURL(p.preview));
+      flashMessage = existing ? "수정되었습니다." : "제출되었습니다. 감사합니다!";
+      setSuccess(flashMessage);
+      router.refresh();
+    } catch (e) {
+      // 실패 시 방금 올린 사진 정리
+      await removePhotos(supabase, uploaded).catch(() => {});
+      setError(e instanceof Error ? e.message : "저장 중 오류가 발생했습니다.");
+    } finally {
+      setProgress(null);
+    }
+  }
+
+  async function cancelSubmission() {
+    if (!confirm("이 날짜의 인증을 삭제할까요? 사진도 함께 삭제됩니다.")) return;
+    setError(null);
+    setProgress("삭제 중…");
+    const supabase = createClient();
+    const { data, error: rpcError } = await supabase.rpc("delete_submission", { p_date: date });
+    if (rpcError) {
+      setError(rpcError.message);
+    } else {
+      await removePhotos(supabase, (data as string[] | null) ?? []);
+      router.refresh();
+    }
+    setProgress(null);
+  }
+
+  return (
+    <div className="space-y-4">
+      {existing && (
+        <div
+          className={`rounded-lg px-3 py-2 text-sm ${
+            locked ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"
+          }`}
+        >
+          {locked
+            ? "관리자 검토가 시작되어 수정할 수 없습니다."
+            : `제출 완료 (${formatDateTimeKo(existing.updatedAt)}) · 관리자 확인 전까지 수정할 수 있습니다.`}
+        </div>
+      )}
+
+      <section className="card space-y-1">
+        <h2 className="mb-2 font-bold">판매한 상품과 판매가</h2>
+        {items.map((item) => {
+          const isChecked = checked.has(item.id);
+          const status = statusById.get(item.id);
+          return (
+            <div
+              key={item.id}
+              className={`flex items-center gap-3 rounded-lg px-2 py-2 ${isChecked ? "bg-indigo-50/60" : ""}`}
+            >
+              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  disabled={locked || busy}
+                  onChange={() => toggleItem(item.id)}
+                  className="h-6 w-6 shrink-0 accent-indigo-600"
+                />
+                <span className="truncate text-base font-medium">{item.name}</span>
+                {status && <StatusBadge status={status} />}
+              </label>
+              <div className="relative w-32 shrink-0">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="판매가"
+                  value={formatPrice(prices[item.id] ?? "")}
+                  disabled={!isChecked || locked || busy}
+                  onChange={(e) =>
+                    setPrices((p) => ({ ...p, [item.id]: e.target.value.replace(/\D/g, "").slice(0, 9) }))
+                  }
+                  className="input pr-7 text-right tabular-nums disabled:bg-slate-50 disabled:text-slate-400"
+                  aria-label={`${item.name} 판매가`}
+                />
+                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                  원
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="card space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold">인증 사진</h2>
+          <span className="text-sm text-slate-500">
+            {photoCount} / {MAX_PHOTOS}장
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {keptPhotos.map((p) => (
+            <Thumb
+              key={p.id}
+              src={p.url}
+              onOpen={() => setViewer([...keptPhotos.map((k) => k.url), ...newPhotos.map((n) => n.preview)])}
+              onRemove={locked || busy ? undefined : () => setKeptPhotos((prev) => prev.filter((k) => k.id !== p.id))}
+            />
+          ))}
+          {newPhotos.map((p) => (
+            <Thumb
+              key={p.key}
+              src={p.preview}
+              isNew
+              onOpen={() => setViewer([...keptPhotos.map((k) => k.url), ...newPhotos.map((n) => n.preview)])}
+              onRemove={busy ? undefined : () => removeNew(p.key)}
+            />
+          ))}
+          {!locked && photoCount < MAX_PHOTOS && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => fileInput.current?.click()}
+              className="flex aspect-square flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 text-slate-500 hover:border-indigo-400 hover:text-indigo-600"
+            >
+              <span className="text-3xl leading-none">+</span>
+              <span className="mt-1 text-xs">사진 추가</span>
+            </button>
+          )}
+        </div>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => addFiles(e.target.files)}
+        />
+        <p className="text-xs text-slate-500">
+          여러 상품을 한 번에 찍은 사진도 괜찮습니다. 사진은 자동으로 줄여서 올라갑니다.
+        </p>
+      </section>
+
+      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      {success && (
+        <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{success}</p>
+      )}
+
+      {!locked && (
+        <div className="space-y-2">
+          <button type="button" className="btn-primary w-full py-3.5 text-base" disabled={busy} onClick={submit}>
+            {progress ?? (existing ? "수정 저장" : "인증 제출")}
+          </button>
+          {existing && (
+            <button
+              type="button"
+              className="w-full py-2 text-sm text-slate-500 underline-offset-2 hover:text-rose-600 hover:underline"
+              disabled={busy}
+              onClick={cancelSubmission}
+            >
+              이 날짜 인증 삭제
+            </button>
+          )}
+        </div>
+      )}
+
+      {viewer && <PhotoViewer photos={viewer} title="인증 사진" onClose={() => setViewer(null)} />}
+    </div>
+  );
+}
+
+function Thumb({
+  src,
+  isNew,
+  onOpen,
+  onRemove,
+}: {
+  src: string;
+  isNew?: boolean;
+  onOpen: () => void;
+  onRemove?: () => void;
+}) {
+  return (
+    <div className="relative aspect-square overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" className="h-full w-full cursor-pointer object-cover" onClick={onOpen} />
+      {isNew && (
+        <span className="absolute left-1 top-1 rounded bg-indigo-600 px-1.5 text-[10px] font-semibold text-white">
+          새 사진
+        </span>
+      )}
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-sm text-white"
+          aria-label="사진 삭제"
+        >
+          ✕
+        </button>
+      )}
+    </div>
+  );
+}
