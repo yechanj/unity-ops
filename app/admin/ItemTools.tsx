@@ -195,7 +195,7 @@ export function StorageCleanup({ usageBytes, today }: { usageBytes: number; toda
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-slate-100">
           <div
-            className={`h-full ${percent > 80 ? "bg-rose-500" : "bg-indigo-500"}`}
+            className={`h-full ${percent > 80 ? "bg-rose-500" : "bg-orange-500"}`}
             style={{ width: `${percent}%` }}
           />
         </div>

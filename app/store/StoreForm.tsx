@@ -186,7 +186,7 @@ export function StoreForm({
           return (
             <div
               key={item.id}
-              className={`flex items-center gap-3 rounded-lg px-2 py-2 ${isChecked ? "bg-indigo-50/60" : ""}`}
+              className={`flex items-center gap-3 rounded-lg px-2 py-2 ${isChecked ? "bg-orange-50/60" : ""}`}
             >
               <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
                 <input
@@ -194,7 +194,7 @@ export function StoreForm({
                   checked={isChecked}
                   disabled={locked || busy}
                   onChange={() => toggleItem(item.id)}
-                  className="h-6 w-6 shrink-0 accent-indigo-600"
+                  className="h-6 w-6 shrink-0 accent-orange-600"
                 />
                 <span className="truncate text-base font-medium">{item.name}</span>
                 {status && <StatusBadge status={status} />}
@@ -251,7 +251,7 @@ export function StoreForm({
               type="button"
               disabled={busy}
               onClick={() => fileInput.current?.click()}
-              className="flex aspect-square flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 text-slate-500 hover:border-indigo-400 hover:text-indigo-600"
+              className="flex aspect-square flex-col items-center justify-center rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/50 text-amber-700 hover:border-orange-400 hover:text-orange-600"
             >
               <span className="text-3xl leading-none">+</span>
               <span className="mt-1 text-xs">사진 추가</span>
@@ -315,7 +315,7 @@ function Thumb({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt="" className="h-full w-full cursor-pointer object-cover" onClick={onOpen} />
       {isNew && (
-        <span className="absolute left-1 top-1 rounded bg-indigo-600 px-1.5 text-[10px] font-semibold text-white">
+        <span className="absolute left-1 top-1 rounded bg-orange-500 px-1.5 text-[10px] font-semibold text-white">
           새 사진
         </span>
       )}

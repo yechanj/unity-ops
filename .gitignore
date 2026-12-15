@@ -43,3 +43,4 @@ next-env.d.ts
 # 거래처 원본 데이터 (개인정보 포함)
 /sample-data
 !.env.local.example
+env.local

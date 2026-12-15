@@ -133,7 +133,7 @@ export function LedgerPanel({
       )}
 
       {preview && (
-        <div className="space-y-2 rounded-lg bg-indigo-50 p-3 text-sm ring-1 ring-indigo-200">
+        <div className="space-y-2 rounded-lg bg-orange-50 p-3 text-sm ring-1 ring-orange-200">
           <p className="font-semibold">업로드 확인 — {preview.fileName}</p>
           <ul className="list-disc space-y-0.5 pl-5">
             <li>품명: {preview.parsed.product ?? "-"}</li>

@@ -30,7 +30,7 @@ export default async function HistoryPage() {
       <h1 className="text-xl font-bold">내 인증 내역</h1>
       {rows.length === 0 && <p className="card text-center text-slate-500">아직 제출한 인증이 없습니다.</p>}
       {rows.map((r) => (
-        <Link key={r.id} href={`/store?date=${r.event_date}`} className="card block hover:ring-indigo-300">
+        <Link key={r.id} href={`/store?date=${r.event_date}`} className="card block hover:ring-orange-300">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-bold">{formatDateKo(r.event_date)}</span>
             <span className="text-xs text-slate-500">사진 {r.photos[0]?.count ?? 0}장</span>

@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, formatDateKo, isValidDate, todayKST } from "@/lib/date";
 import { getSignedUrls } from "@/lib/storage";
+import { DateNav } from "@/components/DateNav";
 import type { Status } from "@/lib/status";
 import { StoreForm, type ExistingSubmission } from "./StoreForm";
 
@@ -63,17 +64,19 @@ export default async function StorePage({ searchParams }: PageProps<"/store">) {
 
   return (
     <div className="space-y-4">
-      <div>
+      <div className="space-y-2">
         <h1 className="text-xl font-bold">{formatDateKo(date)} 행사 인증</h1>
+        <DateNav date={date} basePath="/store" maxDate={today} markEvents />
         {recentDates.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-slate-500">최근 행사일</span>
             {recentDates.map((d) => (
               <Link
                 key={d}
                 href={`/store?date=${d}`}
                 className={`rounded-full px-3 py-1 text-sm ring-1 ${
                   d === date
-                    ? "bg-indigo-600 font-semibold text-white ring-indigo-600"
+                    ? "bg-orange-500 font-semibold text-white ring-orange-500"
                     : "bg-white text-slate-600 ring-slate-300"
                 }`}
               >

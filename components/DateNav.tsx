@@ -1,29 +1,265 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addDays, formatDateKo, todayKST } from "@/lib/date";
+import { createClient } from "@/lib/supabase/client";
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** "YYYY-MM" 에 n개월을 더한다 */
+function shiftMonth(month: string, n: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
+}
+
+/** 해당 달을 일요일부터 6주(42칸)로 채운 날짜 목록 (앞뒤 달 포함) */
+function monthGrid(month: string): string[] {
+  const start = addDays(`${month}-01`, -new Date(`${month}-01T00:00:00Z`).getUTCDay());
+  return Array.from({ length: 42 }, (_, i) => addDays(start, i));
+}
+
+function CalendarIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="h-5 w-5 text-slate-500" fill="none" stroke="currentColor" strokeWidth="1.6">
+      <rect x="3" y="4" width="14" height="13" rx="2" />
+      <path d="M3 8h14M7 2.5v3M13 2.5v3" strokeLinecap="round" />
+      <path d="M6.5 11h1M9.5 11h1M12.5 11h1M6.5 14h1M9.5 14h1" strokeLinecap="round" strokeWidth="1.8" />
+    </svg>
+  );
+}
 
 // ?date=YYYY-MM-DD 로 이동하는 날짜 선택기
-export function DateNav({ date, basePath }: { date: string; basePath: string }) {
+// maxDate: 이 날짜 이후는 고를 수 없음 (예: 매장은 오늘까지)
+// markEvents: 행사 상품이 등록된 날에 점 표시
+export function DateNav({
+  date,
+  basePath,
+  maxDate,
+  markEvents = false,
+}: {
+  date: string;
+  basePath: string;
+  maxDate?: string;
+  markEvents?: boolean;
+}) {
   const router = useRouter();
   const go = (d: string) => router.push(`${basePath}?date=${d}`);
   const today = todayKST();
+
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"day" | "month">("day");
+  const [view, setView] = useState(date.slice(0, 7)); // 보이는 달 "YYYY-MM"
+  const [eventDays, setEventDays] = useState<Record<string, Set<string>>>({}); // 달별 행사일
+  const boxRef = useRef<HTMLDivElement>(null);
+  const tooLate = (d: string) => maxDate !== undefined && d > maxDate;
+  const monthTooLate = (month: string) => maxDate !== undefined && month > maxDate.slice(0, 7);
+
+  // 보이는 달(앞뒤 달 칸 포함)의 행사일 불러오기 — 달마다 한 번
+  useEffect(() => {
+    if (!open || !markEvents || eventDays[view]) return;
+    let cancelled = false;
+    const grid = monthGrid(view);
+    createClient()
+      .from("event_items")
+      .select("event_date")
+      .gte("event_date", grid[0])
+      .lte("event_date", grid[grid.length - 1])
+      .then(({ data }) => {
+        if (cancelled) return;
+        const days = new Set((data ?? []).map((r) => r.event_date as string));
+        setEventDays((prev) => ({ ...prev, [view]: days }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, markEvents, view, eventDays]);
+
+  // 바깥 클릭 / Esc 로 닫기
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  function toggle() {
+    if (!open) {
+      setView(date.slice(0, 7));
+      setMode("day");
+    }
+    setOpen((v) => !v);
+  }
+
+  function pick(d: string) {
+    if (tooLate(d)) return;
+    setOpen(false);
+    if (d !== date) go(d);
+  }
+
+  const [vy, vm] = view.split("-").map(Number);
+  const arrowBtn =
+    "flex h-8 w-8 items-center justify-center rounded-full text-slate-800 hover:bg-slate-100 disabled:opacity-25 disabled:hover:bg-transparent";
+  const marks = eventDays[view];
+
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className="btn-secondary px-3" onClick={() => go(addDays(date, -1))}>
+      <button type="button" className="btn-secondary px-3" onClick={() => go(addDays(date, -1))} aria-label="전날">
         ◀
       </button>
-      <label className="relative">
-        <span className="btn-secondary min-w-40 px-3 text-base">{formatDateKo(date)}</span>
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => e.target.value && go(e.target.value)}
-          className="absolute inset-0 cursor-pointer opacity-0"
-          aria-label="날짜 선택"
-        />
-      </label>
-      <button type="button" className="btn-secondary px-3" onClick={() => go(addDays(date, 1))}>
+
+      <div ref={boxRef} className="relative">
+        <button
+          type="button"
+          onClick={toggle}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          className={`btn-secondary min-w-44 justify-between gap-3 px-3 text-base ${open ? "ring-2 ring-orange-400" : ""}`}
+        >
+          <span>{formatDateKo(date)}</span>
+          <CalendarIcon />
+        </button>
+
+        {open && (
+          <div
+            role="dialog"
+            aria-label="날짜 선택"
+            className="absolute left-0 top-full z-30 mt-1.5 w-[17.5rem] rounded-lg bg-white px-3 pb-2 pt-3 shadow-[0_4px_16px_rgba(0,0,0,0.18)] ring-1 ring-black/5"
+          >
+            {/* 머리: 연월 + 위/아래 화살표 */}
+            <div className="mb-1 flex items-center justify-between pl-1">
+              <button
+                type="button"
+                onClick={() => setMode((m) => (m === "day" ? "month" : "day"))}
+                className="flex items-center gap-1 rounded px-1 py-0.5 text-[15px] font-bold text-slate-900 hover:bg-slate-100"
+              >
+                {mode === "day" ? `${vy}년 ${vm}월` : `${vy}년`}
+                <span className={`text-[10px] transition ${mode === "month" ? "rotate-180" : ""}`}>▼</span>
+              </button>
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  className={arrowBtn}
+                  onClick={() => setView((v) => shiftMonth(v, mode === "day" ? -1 : -12))}
+                  aria-label={mode === "day" ? "이전 달" : "이전 해"}
+                >
+                  <svg aria-hidden viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M10 16V4M5 9l5-5 5 5" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className={arrowBtn}
+                  onClick={() => setView((v) => shiftMonth(v, mode === "day" ? 1 : 12))}
+                  disabled={monthTooLate(mode === "day" ? shiftMonth(view, 1) : `${vy + 1}-01`)}
+                  aria-label={mode === "day" ? "다음 달" : "다음 해"}
+                >
+                  <svg aria-hidden viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M10 4v12M5 11l5 5 5-5" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {mode === "day" ? (
+              <div className="grid grid-cols-7 text-center text-[15px]">
+                {WEEKDAYS.map((w) => (
+                  <span key={w} className="py-1.5 text-slate-900">
+                    {w}
+                  </span>
+                ))}
+                {monthGrid(view).map((d) => {
+                  const inMonth = d.startsWith(view);
+                  const selected = d === date;
+                  const isToday = d === today;
+                  const blocked = tooLate(d);
+                  const hasEvent = marks?.has(d) ?? false;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => pick(d)}
+                      disabled={blocked}
+                      aria-label={`${formatDateKo(d)}${hasEvent ? " (행사 있음)" : ""}`}
+                      aria-current={selected ? "date" : undefined}
+                      className={`relative mx-auto my-0.5 flex h-8 w-8 items-center justify-center rounded-[3px] tabular-nums ${
+                        selected
+                          ? "border-2 border-slate-900 bg-slate-500 font-bold text-white"
+                          : blocked
+                            ? "cursor-not-allowed text-slate-300"
+                            : `hover:bg-slate-200 ${inMonth ? "text-slate-900" : "text-slate-400"} ${
+                                isToday ? "font-bold ring-1 ring-slate-400" : ""
+                              }`
+                      }`}
+                    >
+                      {Number(d.slice(8))}
+                      {hasEvent && (
+                        <span
+                          aria-hidden
+                          className={`absolute bottom-0.5 h-1 w-1 rounded-full ${selected ? "bg-white" : "bg-orange-500"}`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 gap-1 py-2 text-center text-[15px]">
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setView(`${vy}-${pad(m)}`);
+                      setMode("day");
+                    }}
+                    disabled={monthTooLate(`${vy}-${pad(m)}`)}
+                    className={`rounded-[3px] py-2.5 ${
+                      m === vm
+                        ? "border-2 border-slate-900 bg-slate-500 font-bold text-white"
+                        : "text-slate-900 hover:bg-slate-200 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                    }`}
+                  >
+                    {m}월
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* 아래: 닫기 / 오늘 */}
+            {markEvents && mode === "day" && (
+              <p className="mt-1 flex items-center gap-1.5 px-1 text-xs text-slate-500">
+                <span className="h-1.5 w-1.5 rounded-full bg-orange-500" /> 행사 상품이 있는 날
+              </p>
+            )}
+            <div className="mt-1 flex justify-between text-sm">
+              <button type="button" onClick={() => setOpen(false)} className="rounded px-2 py-1.5 text-blue-600 hover:bg-blue-50">
+                닫기
+              </button>
+              <button type="button" onClick={() => pick(today)} className="rounded px-2 py-1.5 text-blue-600 hover:bg-blue-50">
+                오늘
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <button
+        type="button"
+        className="btn-secondary px-3"
+        onClick={() => go(addDays(date, 1))}
+        disabled={tooLate(addDays(date, 1))}
+        aria-label="다음날"
+      >
         ▶
       </button>
       {date !== today && (

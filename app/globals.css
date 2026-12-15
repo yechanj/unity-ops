@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f6f7f9;
-  --foreground: #1f2933;
+  --background: #fff6e5;
+  --foreground: #3b2a1a;
 }
 
 @theme inline {
@@ -11,7 +11,10 @@
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
+  /* 과일가게 느낌의 은은한 물방울 무늬 */
+  background-image: radial-gradient(#f5dcb0 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
   color: var(--foreground);
   font-family:
     "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic",
@@ -33,17 +36,17 @@ input[type="number"] {
   @apply inline-flex items-center justify-center gap-1 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-indigo-600 text-white hover:bg-indigo-700;
+  @apply btn rounded-xl bg-gradient-to-b from-orange-400 to-orange-500 text-white shadow-[0_3px_0_rgb(194,65,12)] hover:brightness-105 active:translate-y-px active:shadow-[0_2px_0_rgb(194,65,12)];
 }
 @utility btn-secondary {
-  @apply btn bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50;
+  @apply btn rounded-xl bg-white text-amber-900 ring-1 ring-amber-200 hover:bg-amber-50;
 }
 @utility btn-danger {
-  @apply btn bg-white text-rose-600 ring-1 ring-rose-300 hover:bg-rose-50;
+  @apply btn rounded-xl bg-white text-rose-600 ring-1 ring-rose-300 hover:bg-rose-50;
 }
 @utility input {
-  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200;
+  @apply w-full rounded-xl border-2 border-amber-200 bg-white px-3 py-2 text-base outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100;
 }
 @utility card {
-  @apply rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200;
+  @apply rounded-2xl bg-white p-4 shadow-[0_6px_20px_-10px_rgba(146,64,14,0.3)] ring-1 ring-amber-100;
 }

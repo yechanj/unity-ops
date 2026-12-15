@@ -15,7 +15,7 @@ const supabase = createClient(url, secret, {
 const EMAIL_DOMAIN = "stores.example.com"; // lib/account.ts 와 같아야 함
 const PASSWORD_PREFIX = "dv-"; // lib/account.ts 의 AUTH_PASSWORD_PREFIX 와 같아야 함
 const ACCOUNTS = [
-  { code: "admin", name: "관리자", role: "admin", password: "admin1234" },
+  { code: "1234", name: "관리자", role: "admin", password: "1234" },
   { code: "test01", name: "테스트매장1", role: "store", password: "test1234" },
   { code: "test02", name: "테스트매장2", role: "store", password: "test1234" },
   { code: "test03", name: "테스트매장3", role: "store", password: "test1234" },
