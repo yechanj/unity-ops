@@ -9,6 +9,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#fffdf6", // 휴대폰 브라우저 주소창 색 (헤더와 같은 크림색)
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

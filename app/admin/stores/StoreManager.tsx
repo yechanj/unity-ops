@@ -60,7 +60,7 @@ export function StoreManager({ stores }: { stores: StoreRow[] }) {
           onChange={(e) => setText(e.target.value)}
           rows={4}
           placeholder={"100001,우리마트 본점\n100005,우리마트 서대문점"}
-          className="input font-mono text-sm"
+          className="input font-mono sm:text-sm"
         />
         <button
           type="button"
@@ -84,17 +84,15 @@ export function StoreManager({ stores }: { stores: StoreRow[] }) {
             className="input max-w-60"
           />
         </div>
-        <div className="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-          <table className="w-full min-w-[560px] text-sm">
-            <thead className="bg-slate-50 text-left text-xs text-slate-500">
-              <tr>
-                <th className="px-3 py-2">매장코드</th>
-                <th className="px-3 py-2">상호</th>
-                <th className="px-3 py-2">구분</th>
-                <th className="px-3 py-2 text-right">관리</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+        {/* 휴대폰: 매장마다 2줄 카드 / 넓은 화면: 한 줄 표 */}
+        <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-amber-100">
+          <div className="hidden gap-x-3 bg-amber-50/60 px-3 py-2 text-xs font-semibold text-slate-500 sm:grid sm:grid-cols-[7rem_minmax(0,1fr)_6rem_auto]">
+            <span>매장코드</span>
+            <span>상호</span>
+            <span>구분</span>
+            <span className="text-right">관리</span>
+          </div>
+          <div className="divide-y divide-slate-100">
               {visible.map((s) => (
                 <StoreRowView
                   key={s.id}
@@ -114,8 +112,7 @@ export function StoreManager({ stores }: { stores: StoreRow[] }) {
                   }}
                 />
               ))}
-            </tbody>
-          </table>
+          </div>
         </div>
       </section>
     </div>
@@ -137,27 +134,38 @@ function StoreRowView({
 }) {
   const [name, setName] = useState(store.store_name);
   return (
-    <tr className={store.active ? "" : "bg-slate-50 text-slate-400"}>
-      <td className="px-3 py-2 font-mono">{store.store_code}</td>
-      <td className="px-3 py-2">
+    <div
+      className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 py-2.5 text-sm sm:grid-cols-[7rem_minmax(0,1fr)_6rem_auto] ${
+        store.active ? "" : "bg-slate-50 text-slate-400"
+      }`}
+    >
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="font-mono">{store.store_code}</span>
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 sm:hidden">
+          {store.role === "admin" ? "관리자" : "매장"}
+          {!store.active && " · 중지"}
+        </span>
+      </div>
+      <div className="order-last col-span-2 sm:order-none sm:col-span-1">
         <input
+          aria-label={`${store.store_code} 상호`}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onBlur={() => name.trim() && name !== store.store_name && onRename(name)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
           }}
-          className="w-full rounded border border-transparent px-2 py-1 hover:border-slate-200 focus:border-indigo-400 focus:outline-none"
+          className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-base hover:border-slate-300 focus:border-orange-400 focus:outline-none sm:border-transparent sm:py-1 sm:text-sm"
         />
-      </td>
-      <td className="px-3 py-2">
+      </div>
+      <div className="hidden sm:block">
         {store.role === "admin" ? "관리자" : "매장"}
         {!store.active && " (중지)"}
-      </td>
-      <td className="whitespace-nowrap px-3 py-2 text-right">
+      </div>
+      <div className="flex justify-end gap-1.5 whitespace-nowrap">
         <button type="button" className="btn-secondary px-3 py-1" disabled={pending} onClick={onReset}>
           비번 초기화
-        </button>{" "}
+        </button>
         {store.role === "store" && (
           <button
             type="button"
@@ -168,8 +176,8 @@ function StoreRowView({
             {store.active ? "사용 중지" : "다시 사용"}
           </button>
         )}
-      </td>
-    </tr>
+      </div>
+    </div>
   );
 }
 
@@ -183,7 +191,7 @@ function ResultPanel({ result, onClose }: { result: StoreActionResult; onClose: 
     .join("\n\n");
 
   return (
-    <section className="card space-y-2 ring-2 ring-indigo-200">
+    <section className="card space-y-2 ring-2 ring-orange-200">
       <div className="flex items-start justify-between">
         <div>
           {result.error && <p className="text-sm text-rose-600">{result.error}</p>}

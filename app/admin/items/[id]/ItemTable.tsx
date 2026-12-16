@@ -191,6 +191,83 @@ export function ItemTable({
     </button>
   );
 
+  // 표(넓은 화면)와 카드(휴대폰)에서 같이 쓰는 칸들
+  const photoCell = (r: Row, size: string) =>
+    r.photos.length > 0 ? (
+      <button
+        type="button"
+        onClick={() => setViewer(r)}
+        className={`relative block shrink-0 overflow-hidden rounded-lg ring-1 ring-slate-200 ${size}`}
+        aria-label={`${r.storeName} 사진 보기`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={r.photos[0]} alt="" loading="lazy" className="h-full w-full object-cover" />
+        {r.photos.length > 1 && (
+          <span className="absolute bottom-0 right-0 rounded-tl bg-black/60 px-1 text-[10px] text-white">
+            +{r.photos.length - 1}
+          </span>
+        )}
+      </button>
+    ) : (
+      r.rowId !== null && <span className="text-xs text-slate-400">없음</span>
+    );
+
+  const paidCell = (r: Row) =>
+    r.paidQty === null ? (
+      <span className="text-slate-300">-</span>
+    ) : r.paidQty > 0 ? (
+      <b>{r.paidQty}</b>
+    ) : (
+      <span className="text-xs text-rose-500">없음</span>
+    );
+
+  const statusCell = (r: Row) =>
+    r.rowId === null ? (
+      <span
+        className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs ring-1 ${
+          r.category === "paid_only" ? "bg-amber-50 text-amber-800 ring-amber-300" : "bg-slate-50 ring-slate-200"
+        }`}
+      >
+        {CATEGORY_LABEL[r.category]}
+      </span>
+    ) : r.returned ? (
+      <StatusBadge status={r.status!} />
+    ) : (
+      <select
+        value={r.status!}
+        disabled={pending}
+        onChange={(e) => run(() => setStatus([r.rowId!], e.target.value))}
+        className={`rounded-full px-2.5 py-1 text-base font-semibold ring-1 md:px-2 md:text-xs ${STATUS_STYLE[r.status!]}`}
+        aria-label={`${r.storeName} 상태`}
+      >
+        {STATUSES.map((s) => (
+          <option key={s} value={s}>
+            {STATUS_LABEL[s]}
+          </option>
+        ))}
+      </select>
+    );
+
+  const returnCell = (r: Row) =>
+    r.returned ? (
+      <span className="whitespace-nowrap rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white">
+        반품완료 {shortDate(r.returned.date)}
+      </span>
+    ) : r.category === "ready" ? (
+      <span className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+        반품대기
+      </span>
+    ) : null;
+
+  const rowTone = (r: Row) =>
+    r.rowId === null
+      ? r.category === "paid_only"
+        ? "bg-amber-50/40"
+        : "text-slate-400"
+      : selected.has(r.rowId)
+        ? "bg-orange-50/50"
+        : "";
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -222,7 +299,7 @@ export function ItemTable({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="상호 / 거래처코드 검색"
-          className="input max-w-xs"
+          className="input w-full sm:max-w-xs"
         />
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-sm text-slate-600">선택 {selected.size}곳 상태 →</span>
@@ -296,7 +373,74 @@ export function ItemTable({
       {error && <p className="text-sm text-rose-600">{error}</p>}
       {message && <p className="text-sm text-emerald-700">{message}</p>}
 
-      <div className="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+      {/* 휴대폰: 매장별 카드 */}
+      <div className="space-y-2 md:hidden">
+        {visibleIds.length > 0 && (
+          <label className="flex items-center gap-2 px-1 text-sm text-slate-600">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-orange-500"
+              checked={allSelected}
+              onChange={() => setSelected(allSelected ? new Set() : new Set(visibleIds))}
+            />
+            보이는 매장 전체 선택 ({visibleIds.length})
+          </label>
+        )}
+        {visible.length === 0 && (
+          <p className="card py-10 text-center text-sm text-slate-400">표시할 매장이 없습니다.</p>
+        )}
+        {visible.map((r) => (
+          <div key={r.key} className={`card flex gap-3 p-3 ${rowTone(r)}`}>
+            {selectable(r) ? (
+              <input
+                type="checkbox"
+                className="mt-1 h-5 w-5 shrink-0 accent-orange-500"
+                checked={selected.has(r.rowId!)}
+                onChange={() => toggle(r.rowId!)}
+                aria-label={`${r.storeName} 선택`}
+              />
+            ) : (
+              <span className="w-5 shrink-0" />
+            )}
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="truncate font-semibold">{r.storeName}</div>
+                  <div className="text-xs text-slate-500">
+                    {r.unregistered ? (
+                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">앱 미등록</span>
+                    ) : (
+                      r.storeCode
+                    )}
+                    {r.submittedAt && ` · ${formatDateTimeKo(r.submittedAt)}`}
+                  </div>
+                </div>
+                {r.salePrice !== null && (
+                  <span className="shrink-0 font-bold tabular-nums">{r.salePrice.toLocaleString("ko-KR")}원</span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-sm">
+                {statusCell(r)}
+                {returnCell(r)}
+                {r.paidQty !== null && (
+                  <span className="text-xs text-slate-600">결제수량 {paidCell(r)}</span>
+                )}
+              </div>
+              {r.rowId !== null && (
+                <NoteInput
+                  key={r.note}
+                  initial={r.note}
+                  onSave={(note) => run(() => setNote(r.rowId!, note))}
+                />
+              )}
+            </div>
+            {r.photos.length > 0 && photoCell(r, "h-16 w-16")}
+          </div>
+        ))}
+      </div>
+
+      {/* 넓은 화면: 표 */}
+      <div className="hidden overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200 md:block">
         <table className="w-full min-w-[920px] text-sm">
           <thead className="bg-slate-50 text-left text-xs text-slate-500">
             <tr>
@@ -329,18 +473,7 @@ export function ItemTable({
               </tr>
             )}
             {visible.map((r) => (
-              <tr
-                key={r.key}
-                className={
-                  r.rowId === null
-                    ? r.category === "paid_only"
-                      ? "bg-amber-50/40"
-                      : "text-slate-400"
-                    : selected.has(r.rowId)
-                      ? "bg-indigo-50/50"
-                      : ""
-                }
-              >
+              <tr key={r.key} className={rowTone(r)}>
                 <td className="px-3 py-2">
                   {selectable(r) && (
                     <input
@@ -364,77 +497,13 @@ export function ItemTable({
                 <td className="px-3 py-2 text-right tabular-nums">
                   {r.salePrice !== null && `${r.salePrice.toLocaleString("ko-KR")}원`}
                 </td>
-                <td className="px-3 py-2">
-                  {r.photos.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setViewer(r)}
-                      className="relative block h-12 w-12 overflow-hidden rounded ring-1 ring-slate-200"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={r.photos[0]} alt="" loading="lazy" className="h-full w-full object-cover" />
-                      {r.photos.length > 1 && (
-                        <span className="absolute bottom-0 right-0 rounded-tl bg-black/60 px-1 text-[10px] text-white">
-                          +{r.photos.length - 1}
-                        </span>
-                      )}
-                    </button>
-                  ) : (
-                    r.rowId !== null && <span className="text-xs text-slate-400">없음</span>
-                  )}
-                </td>
+                <td className="px-3 py-2">{photoCell(r, "h-12 w-12")}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-slate-500">
                   {r.submittedAt && formatDateTimeKo(r.submittedAt)}
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {r.paidQty === null ? (
-                    <span className="text-slate-300">-</span>
-                  ) : r.paidQty > 0 ? (
-                    <b>{r.paidQty}</b>
-                  ) : (
-                    <span className="text-xs text-rose-500">없음</span>
-                  )}
-                </td>
-                <td className="px-3 py-2">
-                  {r.rowId === null ? (
-                    <span
-                      className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs ring-1 ${
-                        r.category === "paid_only"
-                          ? "bg-amber-50 text-amber-800 ring-amber-300"
-                          : "bg-slate-50 ring-slate-200"
-                      }`}
-                    >
-                      {CATEGORY_LABEL[r.category]}
-                    </span>
-                  ) : r.returned ? (
-                    <StatusBadge status={r.status!} />
-                  ) : (
-                    <select
-                      value={r.status!}
-                      disabled={pending}
-                      onChange={(e) => run(() => setStatus([r.rowId!], e.target.value))}
-                      className={`rounded-full px-2 py-1 text-xs font-semibold ring-1 ${STATUS_STYLE[r.status!]}`}
-                      aria-label="상태"
-                    >
-                      {STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {STATUS_LABEL[s]}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2 text-xs">
-                  {r.returned ? (
-                    <span className="rounded-full bg-emerald-600 px-2 py-0.5 font-semibold text-white">
-                      완료 {shortDate(r.returned.date)}
-                    </span>
-                  ) : r.category === "ready" ? (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
-                      대기
-                    </span>
-                  ) : null}
-                </td>
+                <td className="px-3 py-2 text-right tabular-nums">{paidCell(r)}</td>
+                <td className="px-3 py-2">{statusCell(r)}</td>
+                <td className="px-3 py-2">{returnCell(r)}</td>
                 <td className="px-3 py-2">
                   {r.rowId !== null && (
                     <NoteInput
@@ -477,7 +546,7 @@ function NoteInput({ initial, onSave }: { initial: string; onSave: (note: string
         if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
       }}
       placeholder="메모"
-      className="w-full min-w-32 rounded border border-transparent px-2 py-1 text-sm hover:border-slate-200 focus:border-indigo-400 focus:outline-none"
+      className="w-full min-w-32 rounded-lg border border-slate-200 px-2 py-1.5 text-base hover:border-slate-300 focus:border-orange-400 focus:outline-none md:rounded md:border-transparent md:py-1 md:text-sm"
     />
   );
 }

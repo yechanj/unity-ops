@@ -209,7 +209,7 @@ export default async function ItemPage({ params }: PageProps<"/admin/items/[id]"
       <div>
         <Link
           href={`/admin?date=${item.event_date}`}
-          className="text-sm text-slate-500 hover:text-indigo-600"
+          className="text-sm text-slate-500 hover:text-orange-600"
         >
           ← {formatDateKo(item.event_date)} 상품 목록
         </Link>
@@ -220,7 +220,7 @@ export default async function ItemPage({ params }: PageProps<"/admin/items/[id]"
               href={`/admin/items/${s.id}`}
               className={`rounded-full px-3 py-1 text-sm font-semibold ring-1 ${
                 s.id === item.id
-                  ? "bg-indigo-600 text-white ring-indigo-600"
+                  ? "bg-orange-500 text-white ring-orange-500"
                   : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
               }`}
             >

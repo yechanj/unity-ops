@@ -67,7 +67,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <DateNav date={date} basePath="/admin" />
+        <DateNav date={date} basePath="/admin" markEvents />
         <div className="text-sm text-slate-600">
           제출 매장 <b className="text-slate-900">{subsRes.count ?? 0}</b> / 전체{" "}
           {storesRes.count ?? 0}
@@ -95,7 +95,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                   href={`/admin/items/${item.id}`}
                   className="group mr-auto min-w-0 flex-1 basis-60"
                 >
-                  <div className="text-lg font-bold group-hover:text-indigo-600">
+                  <div className="text-lg font-bold group-hover:text-orange-600">
                     {item.name} <span className="text-sm font-normal text-slate-400">→</span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-slate-600">
