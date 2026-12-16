@@ -291,5 +291,5 @@ export async function cancelReturnBatch(batchId: number): Promise<ActionResult> 
   const { supabase } = await adminClient();
   const { error } = await supabase.from("return_batches").delete().eq("id", batchId);
   if (error) return { error: error.message };
-  return done("반품을 취소했습니다. 해당 지점은 다시 '반품대기'로 표시됩니다.");
+  return done("반품을 취소했습니다. 해당 지점은 다시 '인증완료'로 돌아갑니다.");
 }

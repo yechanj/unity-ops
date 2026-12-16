@@ -10,6 +10,28 @@ export function todayKST(): string {
   return KST.format(new Date());
 }
 
+/** 시각(ISO)의 한국 날짜 "YYYY-MM-DD" */
+export function dateKST(iso: string): string {
+  return KST.format(new Date(iso));
+}
+
+/** 두 날짜 사이의 일수 (to - from) */
+export function daysBetween(from: string, to: string): number {
+  return Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000,
+  );
+}
+
+/** "방금 전", "3시간 전", "2일 전" */
+export function timeAgoKo(iso: string, now: number): string {
+  const min = Math.floor((now - new Date(iso).getTime()) / 60_000);
+  if (min < 1) return "방금 전";
+  if (min < 60) return `${min}분 전`;
+  const hour = Math.floor(min / 60);
+  if (hour < 24) return `${hour}시간 전`;
+  return `${Math.floor(hour / 24)}일 전`;
+}
+
 export function isValidDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const d = new Date(`${value}T00:00:00Z`);

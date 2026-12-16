@@ -32,8 +32,9 @@ type BatchRow = {
   items: { submission_item_id: number; quantity: number }[];
 };
 
-export default async function ItemPage({ params }: PageProps<"/admin/items/[id]">) {
+export default async function ItemPage({ params, searchParams }: PageProps<"/admin/items/[id]">) {
   const { id } = await params;
+  const { filter } = await searchParams;
   const itemId = Number(id);
   if (!Number.isInteger(itemId)) notFound();
   const supabase = await createClient();
@@ -129,7 +130,9 @@ export default async function ItemPage({ params }: PageProps<"/admin/items/[id]"
   const submittedStoreIds = new Set(submitted.map((r) => r.submission.store.id));
   const rows: Row[] = submitted.map((r) => {
     const returned = returnedBy.get(r.id) ?? null;
-    const category: Category = returned ? "returned" : r.status === "verified" ? "ready" : r.status;
+    // 반품 엑셀로 반품했거나 직접 '반품완료'로 바꾼 건은 반품완료
+    const category: Category =
+      returned || r.status === "returned" ? "returned" : r.status === "verified" ? "ready" : r.status;
     return {
       key: `s${r.id}`,
       rowId: r.id,
@@ -208,7 +211,7 @@ export default async function ItemPage({ params }: PageProps<"/admin/items/[id]"
     <div className="space-y-4">
       <div>
         <Link
-          href={`/admin?date=${item.event_date}`}
+          href={`/admin/day?date=${item.event_date}`}
           className="text-sm text-slate-500 hover:text-orange-600"
         >
           ← {formatDateKo(item.event_date)} 상품 목록
@@ -257,6 +260,7 @@ export default async function ItemPage({ params }: PageProps<"/admin/items/[id]"
         ledgerUploaded={ledgerUploaded}
         defaultUnitPrice={lastBatch?.unit_price ?? null}
         defaultReason={lastBatch?.reason ?? ""}
+        initialFilter={filter === "pending" || filter === "ready" ? filter : "all"}
       />
 
       <ReturnHistory batches={batchSummaries} />

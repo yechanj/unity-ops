@@ -13,7 +13,7 @@ export type Category = "pending" | "ready" | "returned" | "hold" | "na" | "paid_
 
 const CATEGORY_LABEL: Record<Category, string> = {
   pending: "미확인",
-  ready: "반품대기",
+  ready: "인증완료", // 인증완료 + 아직 반품 안 함
   returned: "반품완료",
   hold: "보류",
   na: "해당없음",
@@ -33,7 +33,7 @@ export type Row = {
   submittedAt: string | null;
   photos: string[];
   paidQty: number | null; // null = 원장 미업로드
-  returned: { batchId: number; date: string } | null;
+  returned: { batchId: number; date: string } | null; // 반품 엑셀로 반품한 건 (반품 취소 전 상태 변경 불가)
   unregistered: boolean; // 원장에만 있고 앱 계정 없음
   category: Category;
 };
@@ -51,6 +51,7 @@ export function ItemTable({
   ledgerUploaded,
   defaultUnitPrice,
   defaultReason,
+  initialFilter = "all",
 }: {
   rows: Row[];
   itemId: number;
@@ -59,8 +60,9 @@ export function ItemTable({
   ledgerUploaded: boolean;
   defaultUnitPrice: number | null;
   defaultReason: string;
+  initialFilter?: "all" | "pending" | "ready";
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>(initialFilter);
   const [query, setQuery] = useState("");
   const [showUnsubmitted, setShowUnsubmitted] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -157,7 +159,7 @@ export function ItemTable({
       r.salePrice ?? "",
       r.paidQty ?? "",
       CATEGORY_LABEL[r.category],
-      r.status ? STATUS_LABEL[r.status] : "",
+      r.category === "returned" ? "반품완료" : r.status ? STATUS_LABEL[r.status] : "",
       r.returned?.date ?? "",
       r.note,
       r.submittedAt ? formatDateTimeKo(r.submittedAt) : "",
@@ -231,7 +233,12 @@ export function ItemTable({
         {CATEGORY_LABEL[r.category]}
       </span>
     ) : r.returned ? (
-      <StatusBadge status={r.status!} />
+      <span
+        className="whitespace-nowrap rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white"
+        title={`${r.returned.date} 반품`}
+      >
+        반품완료 {shortDate(r.returned.date)}
+      </span>
     ) : (
       <select
         value={r.status!}
@@ -241,23 +248,12 @@ export function ItemTable({
         aria-label={`${r.storeName} 상태`}
       >
         {STATUSES.map((s) => (
-          <option key={s} value={s}>
+          <option key={s} value={s} className="bg-white text-slate-900">
             {STATUS_LABEL[s]}
           </option>
         ))}
       </select>
     );
-
-  const returnCell = (r: Row) =>
-    r.returned ? (
-      <span className="whitespace-nowrap rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white">
-        반품완료 {shortDate(r.returned.date)}
-      </span>
-    ) : r.category === "ready" ? (
-      <span className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-        반품대기
-      </span>
-    ) : null;
 
   const rowTone = (r: Row) =>
     r.rowId === null
@@ -332,7 +328,7 @@ export function ItemTable({
               setSelected(new Set(readyIds));
             }}
           >
-            반품대기 전체 선택 ({readyIds.length})
+            반품 가능 전체 선택 ({readyIds.length})
           </button>
           <label className="flex items-center gap-1 text-sm">
             단가
@@ -364,7 +360,7 @@ export function ItemTable({
           </button>
           {selectedRows.length > returnRows.length && (
             <p className="w-full text-xs text-emerald-800">
-              선택한 {selectedRows.length}곳 중 반품대기(인증완료 + 결제 확인)인 {returnRows.length}곳만 반품됩니다.
+              선택한 {selectedRows.length}곳 중 인증완료 + 결제 확인된 {returnRows.length}곳만 반품됩니다.
             </p>
           )}
         </div>
@@ -421,7 +417,6 @@ export function ItemTable({
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-sm">
                 {statusCell(r)}
-                {returnCell(r)}
                 {r.paidQty !== null && (
                   <span className="text-xs text-slate-600">결제수량 {paidCell(r)}</span>
                 )}
@@ -441,7 +436,7 @@ export function ItemTable({
 
       {/* 넓은 화면: 표 */}
       <div className="hidden overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200 md:block">
-        <table className="w-full min-w-[920px] text-sm">
+        <table className="w-full min-w-[860px] text-sm">
           <thead className="bg-slate-50 text-left text-xs text-slate-500">
             <tr>
               <th className="w-10 px-3 py-2">
@@ -460,14 +455,13 @@ export function ItemTable({
               <th className="px-3 py-2">제출시각</th>
               <th className="px-3 py-2 text-right">결제수량</th>
               <th className="px-3 py-2">상태</th>
-              <th className="px-3 py-2">반품</th>
               <th className="px-3 py-2">메모</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {visible.length === 0 && (
               <tr>
-                <td colSpan={10} className="px-3 py-10 text-center text-slate-400">
+                <td colSpan={9} className="px-3 py-10 text-center text-slate-400">
                   표시할 매장이 없습니다.
                 </td>
               </tr>
@@ -503,7 +497,6 @@ export function ItemTable({
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums">{paidCell(r)}</td>
                 <td className="px-3 py-2">{statusCell(r)}</td>
-                <td className="px-3 py-2">{returnCell(r)}</td>
                 <td className="px-3 py-2">
                   {r.rowId !== null && (
                     <NoteInput
@@ -520,8 +513,10 @@ export function ItemTable({
       </div>
 
       <p className="text-xs text-slate-500">
-        상태를 <StatusBadge status="pending" /> 이외로 바꾸면 해당 매장은 그날 인증을 더 이상 수정할 수
-        없습니다. 반품완료된 지점의 상태를 바꾸려면 아래 반품 내역에서 먼저 반품을 취소하세요.
+        상태를 <StatusBadge status="pending" /> 이외로 바꾸면 해당 매장은 그 상품 인증을 더 이상 수정할 수
+        없습니다. 반품 엑셀을 받으면 자동으로 <StatusBadge status="returned" />가 되고, 엑셀 없이 직접
+        반품완료로 바꿀 수도 있습니다. 반품 엑셀로 반품된 지점(날짜 표시)의 상태를 바꾸려면 아래 반품
+        내역에서 먼저 반품을 취소하세요.
       </p>
 
       {viewer && (

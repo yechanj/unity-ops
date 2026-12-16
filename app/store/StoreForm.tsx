@@ -14,6 +14,7 @@ export type ExistingSubmission = {
   updatedAt: string;
   items: { event_item_id: number; sale_price: number; status: Status }[];
   photos: { id: number; url: string }[];
+  /** 관리자 검토가 시작됨: 검토된 상품·기존 사진은 고정, 다른 상품은 추가 가능 */
   locked: boolean;
 };
 
@@ -57,10 +58,17 @@ export function StoreForm({
   }, []);
 
   const statusById = new Map(existing?.items.map((i) => [i.event_item_id, i.status]));
+  // 관리자가 상태를 바꾼 상품만 잠금
+  const isItemLocked = (id: number) => {
+    const s = statusById.get(id);
+    return s !== undefined && s !== "pending";
+  };
+  const canEdit = items.some((i) => !isItemLocked(i.id));
   const photoCount = keptPhotos.length + newPhotos.length;
   const busy = progress !== null;
 
   function toggleItem(id: number) {
+    if (isItemLocked(id)) return;
     setChecked((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -100,7 +108,7 @@ export function StoreForm({
     setSuccess(null);
     const selected = items.filter((i) => checked.has(i.id));
     if (selected.length === 0) return setError("판매한 상품을 1개 이상 체크해 주세요.");
-    const missing = selected.filter((i) => !prices[i.id]);
+    const missing = selected.filter((i) => !isItemLocked(i.id) && !prices[i.id]);
     if (missing.length > 0) {
       return setError(`판매가를 입력해 주세요: ${missing.map((i) => i.name).join(", ")}`);
     }
@@ -137,7 +145,7 @@ export function StoreForm({
       await removePhotos(supabase, (removedPaths as string[] | null) ?? []);
 
       newPhotos.forEach((p) => URL.revokeObjectURL(p.preview));
-      flashMessage = existing ? "수정되었습니다." : "제출되었습니다. 감사합니다!";
+      flashMessage = locked ? "추가 등록되었습니다." : existing ? "수정되었습니다." : "제출되었습니다. 감사합니다!";
       setSuccess(flashMessage);
       router.refresh();
     } catch (e) {
@@ -173,7 +181,9 @@ export function StoreForm({
           }`}
         >
           {locked
-            ? "관리자 검토가 시작되어 수정할 수 없습니다."
+            ? canEdit
+              ? "관리자가 확인한 상품은 수정할 수 없습니다. 다른 상품은 체크하고 판매가를 입력해 추가 등록할 수 있습니다."
+              : "모든 상품을 관리자가 확인하여 수정할 수 없습니다."
             : `제출 완료 (${formatDateTimeKo(existing.updatedAt)}) · 관리자 확인 전까지 수정할 수 있습니다.`}
         </div>
       )}
@@ -183,6 +193,7 @@ export function StoreForm({
         {items.map((item) => {
           const isChecked = checked.has(item.id);
           const status = statusById.get(item.id);
+          const itemLocked = isItemLocked(item.id);
           return (
             <div
               key={item.id}
@@ -192,7 +203,7 @@ export function StoreForm({
                 <input
                   type="checkbox"
                   checked={isChecked}
-                  disabled={locked || busy}
+                  disabled={itemLocked || busy}
                   onChange={() => toggleItem(item.id)}
                   className="h-6 w-6 shrink-0 accent-orange-600"
                 />
@@ -205,7 +216,7 @@ export function StoreForm({
                   inputMode="numeric"
                   placeholder="판매가"
                   value={formatPrice(prices[item.id] ?? "")}
-                  disabled={!isChecked || locked || busy}
+                  disabled={!isChecked || itemLocked || busy}
                   onChange={(e) =>
                     setPrices((p) => ({ ...p, [item.id]: e.target.value.replace(/\D/g, "").slice(0, 9) }))
                   }
@@ -246,7 +257,7 @@ export function StoreForm({
               onRemove={busy ? undefined : () => removeNew(p.key)}
             />
           ))}
-          {!locked && photoCount < MAX_PHOTOS && (
+          {canEdit && photoCount < MAX_PHOTOS && (
             <button
               type="button"
               disabled={busy}
@@ -276,12 +287,12 @@ export function StoreForm({
         <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{success}</p>
       )}
 
-      {!locked && (
+      {canEdit && (
         <div className="space-y-2">
           <button type="button" className="btn-primary w-full py-3.5 text-base" disabled={busy} onClick={submit}>
-            {progress ?? (existing ? "수정 저장" : "인증 제출")}
+            {progress ?? (locked ? "추가 등록" : existing ? "수정 저장" : "인증 제출")}
           </button>
-          {existing && (
+          {existing && !locked && (
             <button
               type="button"
               className="w-full py-2 text-sm text-slate-500 underline-offset-2 hover:text-rose-600 hover:underline"

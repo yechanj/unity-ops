@@ -147,7 +147,11 @@ export const RETURN_TEMPLATE_URL = "/templates/return-upload-template.xlsx";
 
 export function returnFileName(data: ReturnExport): string {
   const safeItem = data.itemName.replace(/[\\/:*?"<>|]/g, "_");
-  return `일괄반품등록_${safeItem}_${data.returnDate.replaceAll("-", "")}.xlsx`;
+  // 같은 날 여러 번 받아도 겹치지 않도록 다운로드 시각(HHmm)을 붙인다
+  const now = new Date();
+  const hhmm =
+    String(now.getHours()).padStart(2, "0") + String(now.getMinutes()).padStart(2, "0");
+  return `일괄반품등록_${safeItem}_${data.returnDate.replaceAll("-", "")}-${hhmm}.xlsx`;
 }
 
 export async function downloadReturnExcel(data: ReturnExport) {
