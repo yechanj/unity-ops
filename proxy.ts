@@ -44,5 +44,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
+  // opengraph-image: 카카오톡 등이 로그인 없이 미리보기 이미지를 가져갈 수 있게
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|opengraph-image|.*\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
 };

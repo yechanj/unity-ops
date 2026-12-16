@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { addDays, formatDateKo, todayKST } from "@/lib/date";
 import { buildDayStates, DAY_PROGRESS_LABEL, type DayProgress, type SubmissionStatuses } from "@/lib/status";
 import { createClient } from "@/lib/supabase/client";
@@ -30,80 +29,6 @@ export function CalendarIcon({ className = "h-5 w-5 text-slate-500" }: { classNa
       <path d="M3 8h14M7 2.5v3M13 2.5v3" strokeLinecap="round" />
       <path d="M6.5 11h1M9.5 11h1M12.5 11h1M6.5 14h1M9.5 14h1" strokeLinecap="round" strokeWidth="1.8" />
     </svg>
-  );
-}
-
-// ?date=YYYY-MM-DD 로 이동하는 날짜 선택기
-// maxDate: 이 날짜 이후는 고를 수 없음 (예: 매장은 오늘까지)
-// markEvents: 행사 상품이 등록된 날에 점 표시
-export function DateNav({
-  date,
-  basePath,
-  maxDate,
-  markEvents = false,
-}: {
-  date: string;
-  basePath: string;
-  maxDate?: string;
-  markEvents?: boolean;
-}) {
-  const router = useRouter();
-  const go = (d: string) => router.push(`${basePath}?date=${d}`);
-  const today = todayKST();
-
-  const [open, setOpen] = useState(false);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const tooLate = (d: string) => maxDate !== undefined && d > maxDate;
-
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className="btn-secondary px-3" onClick={() => go(addDays(date, -1))} aria-label="전날">
-        ◀
-      </button>
-
-      <div ref={boxRef} className="relative">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          className={`btn-secondary min-w-44 justify-between gap-3 px-3 text-base ${open ? "ring-2 ring-orange-400" : ""}`}
-        >
-          <span>{formatDateKo(date)}</span>
-          <CalendarIcon />
-        </button>
-
-        {open && (
-          <CalendarPanel
-            date={date}
-            maxDate={maxDate}
-            markEvents={markEvents}
-            boxRef={boxRef}
-            className="left-0"
-            onClose={() => setOpen(false)}
-            onPick={(d) => {
-              setOpen(false);
-              if (d !== date) go(d);
-            }}
-          />
-        )}
-      </div>
-
-      <button
-        type="button"
-        className="btn-secondary px-3"
-        onClick={() => go(addDays(date, 1))}
-        disabled={tooLate(addDays(date, 1))}
-        aria-label="다음날"
-      >
-        ▶
-      </button>
-      {date !== today && (
-        <button type="button" className="btn-secondary px-3" onClick={() => go(today)}>
-          오늘
-        </button>
-      )}
-    </div>
   );
 }
 

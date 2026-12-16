@@ -4,13 +4,14 @@ import { useLayoutEffect, useOptimistic, useRef, useState, useTransition } from 
 import { useRouter } from "next/navigation";
 import { addDays, daysBetween, formatDateKo } from "@/lib/date";
 import { DAY_PROGRESS_LABEL, type DayProgress } from "@/lib/status";
-import { CalendarIcon, CalendarPanel } from "./DateNav";
+import { CalendarIcon, CalendarPanel } from "./Calendar";
 import { DayMark } from "./DayMark";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 // 좌우로 밀어서 고르는 날짜 띠 + 달력 버튼. ?date=YYYY-MM-DD 로 이동한다.
 // start~end: 띠에 보이는 날짜 범위, dayStates: 날짜별 진행 상태(●○✓), unreadDates: 안 읽은 답장(빨간 점)
+// storeId 가 없으면(관리자) 행사가 있는 날에 점만 찍는다 — dayStates 는 모두 "todo" 로 넘김
 export function DateStrip({
   date,
   today,
@@ -18,8 +19,9 @@ export function DateStrip({
   end,
   basePath,
   dayStates,
-  unreadDates,
+  unreadDates = [],
   storeId,
+  wide = false,
 }: {
   date: string;
   today: string;
@@ -27,9 +29,11 @@ export function DateStrip({
   end: string;
   basePath: string;
   dayStates: Record<string, DayProgress>;
-  unreadDates: string[];
+  unreadDates?: string[];
   /** 달력 팝업에서도 진행 상태를 보이려면 */
-  storeId: string;
+  storeId?: string;
+  /** 넓은 화면에서 2주(14칸)씩 보이기 (관리자) */
+  wide?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -135,9 +139,9 @@ export function DateStrip({
                 type="button"
                 data-date={d}
                 onClick={() => go(d)}
-                aria-label={`${formatDateKo(d)}${state ? `, ${DAY_PROGRESS_LABEL[state]}` : ""}${unread.has(d) ? ", 새 답장" : ""}`}
+                aria-label={`${formatDateKo(d)}${state ? `, ${storeId ? DAY_PROGRESS_LABEL[state] : "행사 상품 있음"}` : ""}${unread.has(d) ? ", 새 답장" : ""}`}
                 aria-current={selected ? "date" : undefined}
-                className={`relative flex w-[calc((100%-1.5rem)/7)] min-w-11 shrink-0 snap-center flex-col items-center gap-0.5 rounded-xl py-2 transition ${
+                className={`relative flex w-[calc((100%-1.5rem)/7)] min-w-11 ${wide ? "md:w-[calc((100%-3.25rem)/14)]" : ""} shrink-0 snap-center flex-col items-center gap-0.5 rounded-xl py-2 transition ${
                   selected
                     ? "bg-gradient-to-b from-orange-400 to-orange-500 text-white shadow-[0_3px_0_rgb(194,65,12)]"
                     : "hover:bg-amber-50 active:bg-amber-100"

@@ -1,18 +1,20 @@
-import Link from "next/link";
-import { DateNav } from "@/components/DateNav";
-import { StatusBadge } from "@/components/StatusBadge";
+import { DateStrip } from "@/components/DateStrip";
 import { createClient } from "@/lib/supabase/server";
-import { isValidDate, todayKST, formatDateKo } from "@/lib/date";
+import { addDays, isValidDate, todayKST } from "@/lib/date";
 import { fetchAll } from "@/lib/pending";
-import { STATUSES, type Status } from "@/lib/status";
-import { AddItemsForm, CopyItemsButton, ItemControls } from "../ItemTools";
+import { STATUSES, type DayProgress, type Status } from "@/lib/status";
+import { AddItemsForm, CopyItemsButton, ItemCard } from "../ItemTools";
 
 export default async function AdminDay({ searchParams }: PageProps<"/admin/day">) {
   const { date: dateParam } = await searchParams;
-  const date = isValidDate(dateParam) ? dateParam : todayKST();
+  const today = todayKST();
+  const date = isValidDate(dateParam) ? dateParam : today;
+  // 날짜 띠 범위: 고른 날짜 앞뒤 3주
+  const stripStart = addDays(date, -21);
+  const stripEnd = addDays(date, 20);
   const supabase = await createClient();
 
-  const [itemsRes, subsRes, storesRes, prevRes] = await Promise.all([
+  const [itemsRes, subsRes, storesRes, prevRes, stripRes] = await Promise.all([
     supabase
       .from("event_items")
       .select("id, name, sort_order, ledger_uploaded_at")
@@ -31,6 +33,7 @@ export default async function AdminDay({ searchParams }: PageProps<"/admin/day">
       .lt("event_date", date)
       .order("event_date", { ascending: false })
       .limit(1),
+    supabase.from("event_items").select("event_date").gte("event_date", stripStart).lte("event_date", stripEnd),
   ]);
 
   const items = (itemsRes.data ?? []) as {
@@ -39,6 +42,12 @@ export default async function AdminDay({ searchParams }: PageProps<"/admin/day">
     ledger_uploaded_at: string | null;
   }[];
   const prevDate = (prevRes.data?.[0]?.event_date as string | undefined) ?? null;
+  const storeCount = storesRes.count ?? 0;
+  const subCount = subsRes.count ?? 0;
+  // 관리자 날짜 띠: 행사가 있는 날에 점
+  const eventDays: Record<string, DayProgress> = Object.fromEntries(
+    (stripRes.data ?? []).map((r) => [r.event_date as string, "todo" as const]),
+  );
 
   // 상품별 상태 집계
   const counts = new Map<number, Record<Status, number>>();
@@ -62,83 +71,71 @@ export default async function AdminDay({ searchParams }: PageProps<"/admin/day">
     }
   }
 
-  const pendingTotal = [...counts.values()].reduce((sum, c) => sum + c.pending, 0);
+  const subPercent = storeCount ? Math.min(100, Math.round((subCount / storeCount) * 100)) : 0;
 
   return (
-    <div className="space-y-5">
-      <Link href="/admin" className="text-sm text-amber-900/60 hover:text-orange-600">
-        ← 처리 현황
-      </Link>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <DateNav date={date} basePath="/admin/day" markEvents />
-        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
-          {pendingTotal > 0 && (
-            <Link
-              href={`/admin/review?date=${date}`}
-              className="rounded-full bg-orange-500 px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-orange-600"
-            >
-              이 날 미확인 {pendingTotal}건 처리 →
-            </Link>
-          )}
-          <span>
-            제출 매장 <b className="text-slate-900">{subsRes.count ?? 0}</b> / 전체{" "}
-            {storesRes.count ?? 0}
-          </span>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <DateStrip
+        date={date}
+        today={today}
+        start={stripStart}
+        end={stripEnd}
+        basePath="/admin/day"
+        dayStates={eventDays}
+        wide
+      />
 
       <section className="card space-y-3">
-        <h2 className="font-bold">{formatDateKo(date)} 행사 상품 등록</h2>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 className="flex items-center gap-2 font-bold text-amber-950">
+            <span aria-hidden className="text-lg">🧺</span> 행사 상품 등록
+          </h2>
+          {/* 이 날 제출 매장 */}
+          <div className="flex items-center gap-2.5 text-xs text-slate-500">
+            <span>
+              제출 매장 <b className="text-sm font-extrabold tabular-nums text-amber-950">{subCount}</b>
+              <span className="tabular-nums"> / {storeCount}</span>
+            </span>
+            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-amber-100">
+              <span className="block h-full rounded-full bg-orange-400" style={{ width: `${subPercent}%` }} />
+            </span>
+          </div>
+        </div>
         <AddItemsForm date={date} />
         {items.length === 0 && prevDate && <CopyItemsButton fromDate={prevDate} toDate={date} />}
       </section>
 
-      <section className="space-y-2">
-        {items.length === 0 ? (
-          <p className="card text-center text-sm text-slate-500">
-            이 날짜에 등록된 행사 상품이 없습니다.
-          </p>
-        ) : (
-          items.map((item, index) => {
-            const c = counts.get(item.id) ?? emptyCounts();
-            const total = STATUSES.reduce((sum, s) => sum + c[s], 0);
-            return (
-              <div key={item.id} className="card flex flex-wrap items-center gap-3">
-                <Link
-                  href={`/admin/items/${item.id}`}
-                  className="group mr-auto min-w-0 flex-1 basis-60"
-                >
-                  <div className="text-lg font-bold group-hover:text-orange-600">
-                    {item.name} <span className="text-sm font-normal text-slate-400">→</span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-slate-600">
-                    <span className="mr-1">제출 {total}</span>
-                    {STATUSES.map((s) =>
-                      c[s] > 0 ? (
-                        <span key={s} className="inline-flex items-center gap-1">
-                          <StatusBadge status={s} />
-                          <span>{c[s]}</span>
-                        </span>
-                      ) : null,
-                    )}
-                    <span
-                      className={`text-xs ${item.ledger_uploaded_at ? "text-emerald-700" : "text-slate-400"}`}
-                    >
-                      {item.ledger_uploaded_at ? "원장 ✓" : "원장 미업로드"}
-                    </span>
-                  </div>
-                </Link>
-                <ItemControls
-                  id={item.id}
-                  name={item.name}
-                  isFirst={index === 0}
-                  isLast={index === items.length - 1}
-                />
-              </div>
-            );
-          })
-        )}
-      </section>
+      {items.length === 0 ? (
+        <section className="flex flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed border-amber-200 bg-white/60 py-12 text-center">
+          <span aria-hidden className="text-4xl">🍉</span>
+          <p className="font-bold text-amber-950">이 날 등록된 행사 상품이 없어요</p>
+          <p className="text-sm text-slate-500">위에서 상품을 추가하면 점주 화면에 바로 나타납니다.</p>
+        </section>
+      ) : (
+        <section className="space-y-2.5">
+          <h2 className="flex items-center gap-2 px-1 font-bold text-amber-950">
+            <span aria-hidden className="text-lg">🍊</span> 행사 상품
+            <span className="rounded-full bg-amber-100 px-2 text-sm font-bold tabular-nums text-amber-900">
+              {items.length}
+            </span>
+          </h2>
+          <ul className="space-y-2.5">
+            {items.map((item, index) => (
+              <ItemCard
+                key={item.id}
+                id={item.id}
+                name={item.name}
+                index={index}
+                isFirst={index === 0}
+                isLast={index === items.length - 1}
+                counts={counts.get(item.id) ?? emptyCounts()}
+                storeCount={storeCount}
+                ledger={!!item.ledger_uploaded_at}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

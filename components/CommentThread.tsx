@@ -23,7 +23,7 @@ export function CommentThread({
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const listEnd = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // 입력한 줄 수만큼 입력창 높이 늘리기 (max-h-32 까지)
@@ -45,8 +45,10 @@ export function CommentThread({
     if (unread) markRead(storeId, date).catch(() => {});
   }, [storeId, date, unread]);
 
+  // 최신 메시지가 보이게 대화 칸 안에서만 스크롤 (페이지 전체는 움직이지 않음)
   useEffect(() => {
-    listEnd.current?.scrollIntoView({ block: "nearest" });
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [comments]);
 
   function run(fn: () => Promise<{ error?: string; comments?: Comment[] }>, after?: () => void) {
@@ -71,7 +73,7 @@ export function CommentThread({
   return (
     <div className="space-y-2">
       {/* 테두리·그림자가 스크롤 영역에 잘리지 않도록 안쪽 여백 */}
-      <div className="-mx-1 max-h-80 space-y-2 overflow-y-auto px-1 py-1">
+      <div ref={listRef} className="-mx-1 max-h-80 space-y-2 overflow-y-auto px-1 py-1">
         {comments === null ? (
           <p className="py-4 text-center text-sm text-slate-400">불러오는 중…</p>
         ) : comments.length === 0 ? (
@@ -109,7 +111,6 @@ export function CommentThread({
             );
           })
         )}
-        <div ref={listEnd} />
       </div>
 
       {/* 입력창과 보내기 버튼을 한 틀에 */}

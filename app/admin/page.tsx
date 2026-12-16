@@ -20,6 +20,7 @@ const KIND = {
     text: "text-orange-600",
     badge: "bg-orange-500",
     chip: "bg-orange-50/70 ring-orange-200 hover:bg-orange-50 hover:ring-orange-400",
+    activeBg: "bg-orange-50/70",
   },
   ready: {
     label: "반품 대기",
@@ -28,6 +29,7 @@ const KIND = {
     text: "text-emerald-700",
     badge: "bg-emerald-600",
     chip: "bg-emerald-50/70 ring-emerald-200 hover:bg-emerald-50 hover:ring-emerald-400",
+    activeBg: "bg-emerald-50/70",
   },
 } as const;
 
@@ -101,13 +103,10 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
             날짜별 · 상품별로 남은 미확인과 반품 대기를 한눈에 봅니다.
           </p>
         </div>
-        <Link href={`/admin/day?date=${d.today}`} className="btn-secondary">
-          상품 관리
-        </Link>
       </div>
 
       {/* 요약 (누르면 그 종류만 보기) */}
-      <section className="grid gap-3 sm:grid-cols-2">
+      <section className="grid grid-cols-2 divide-x divide-amber-100 overflow-hidden rounded-2xl bg-white shadow-[0_6px_20px_-12px_rgba(146,64,14,0.35)] ring-1 ring-amber-100">
         {(["pending", "ready"] as const).map((kind) => (
           <SummaryTile
             key={kind}
@@ -209,34 +208,33 @@ function SummaryTile({
   href: string;
 }) {
   const k = KIND[kind];
-  const surface =
-    kind === "pending"
-      ? "from-orange-400 to-orange-500 shadow-[0_12px_28px_-14px_rgba(234,88,12,0.9)]"
-      : "from-emerald-500 to-emerald-600 shadow-[0_12px_28px_-14px_rgba(5,150,105,0.9)]";
   return (
     <Link
       href={href}
       aria-pressed={active}
-      className={`group relative overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white transition hover:-translate-y-0.5 ${surface} ${
-        active ? "ring-4 ring-amber-950/80 ring-offset-2 ring-offset-[#fff6e5]" : ""
-      }`}
+      title={active ? "전체 보기로 돌아가기" : `${k.label}만 보기 — ${k.desc}`}
+      className={`relative block px-4 py-3.5 transition sm:px-5 sm:py-4 ${active ? k.activeBg : "hover:bg-amber-50/60"}`}
     >
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-bold text-white/90">{k.label}</span>
-        <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">
-          {active ? "보는 중 ✕" : "이것만 보기"}
+      {/* 고른 칸은 아래에 색 줄 */}
+      <span aria-hidden className={`absolute inset-x-0 bottom-0 h-0.5 ${active ? k.dot : "bg-transparent"}`} />
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-amber-950/80">
+          <span className={`h-2 w-2 rounded-full ${k.dot}`} />
+          {k.label}
         </span>
+        {active && <span className="text-[11px] font-semibold text-slate-500">필터 해제 ✕</span>}
       </div>
-      <div className="mt-1 flex items-baseline gap-1">
-        <span className="text-4xl font-extrabold tabular-nums">{count.toLocaleString("ko-KR")}</span>
-        <span className="text-lg font-bold">건</span>
+      <div className="mt-1.5 flex items-baseline gap-1">
+        <span
+          className={`text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl ${count > 0 ? k.text : "text-slate-300"}`}
+        >
+          {count.toLocaleString("ko-KR")}
+        </span>
+        <span className="text-sm font-semibold text-slate-400">건</span>
       </div>
-      <div className="mt-1 text-xs text-white/85">
-        {count > 0 ? `${days}일 · 상품 ${items}개 — ${k.desc}` : k.desc}
+      <div className="mt-0.5 truncate text-xs text-slate-500">
+        {count > 0 ? `${days}일 · 상품 ${items}개` : "남은 건 없음"}
       </div>
-      {/* 장식 원 */}
-      <span aria-hidden className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-white/10" />
-      <span aria-hidden className="absolute -bottom-10 right-10 h-20 w-20 rounded-full bg-white/10" />
     </Link>
   );
 }
@@ -269,7 +267,8 @@ function DayCard({ row, today, now }: { row: DayRow; today: string; now: number 
   const fresh = !!row.pending && now - new Date(row.pending.latestAt).getTime() < DAY_MS;
 
   return (
-    <div className="flex items-stretch gap-4 rounded-2xl bg-white p-3 shadow-[0_6px_20px_-12px_rgba(146,64,14,0.35)] ring-1 ring-amber-100 sm:p-4">
+    // 카드 어디를 눌러도 그날 상품 관리로 (안쪽 상품 칩은 위에 떠서 따로 눌림)
+    <div className="group relative flex items-stretch gap-4 rounded-2xl bg-white p-3 shadow-[0_6px_20px_-12px_rgba(146,64,14,0.35)] ring-1 ring-amber-100 transition hover:-translate-y-0.5 hover:ring-orange-300 sm:p-4">
       {/* 달력 한 장 */}
       <div className="flex w-16 shrink-0 flex-col self-start overflow-hidden rounded-xl text-center ring-1 ring-amber-200 sm:w-[4.5rem]">
         <div className="bg-gradient-to-b from-amber-800 to-amber-900 py-0.5 text-[11px] font-bold text-white">
@@ -287,7 +286,7 @@ function DayCard({ row, today, now }: { row: DayRow; today: string; now: number 
         <div className="flex flex-wrap items-center gap-1.5">
           <Link
             href={`/admin/day?date=${row.date}`}
-            className="font-bold text-amber-950 hover:text-orange-600"
+            className="font-bold text-amber-950 after:absolute after:inset-0 after:rounded-2xl after:content-[''] group-hover:text-orange-600"
           >
             {formatDateKo(row.date)}
           </Link>
@@ -312,7 +311,6 @@ function DayCard({ row, today, now }: { row: DayRow; today: string; now: number 
             kind="pending"
             group={row.pending}
             chipHref={(id) => `/admin/items/${id}?filter=pending`}
-            action={{ href: `/admin/review?date=${row.date}`, label: "처리하기" }}
           />
         )}
         {row.ready && (
@@ -327,12 +325,10 @@ function Lane({
   kind,
   group,
   chipHref,
-  action,
 }: {
   kind: TaskKind;
   group: DayGroup;
   chipHref: (itemId: number) => string;
-  action?: { href: string; label: string };
 }) {
   const k = KIND[kind];
   return (
@@ -351,7 +347,7 @@ function Lane({
             key={item.itemId}
             href={chipHref(item.itemId)}
             title={`${item.name} ${k.label} ${item.count}건`}
-            className={`inline-flex items-center gap-1.5 rounded-full py-0.5 pl-2.5 pr-0.5 text-sm font-medium text-amber-950 ring-1 transition ${k.chip}`}
+            className={`relative z-10 inline-flex items-center gap-1.5 rounded-full py-0.5 pl-2.5 pr-0.5 text-sm font-medium text-amber-950 ring-1 transition ${k.chip}`}
           >
             {item.name}
             {kind === "ready" && !item.ledger && (
@@ -366,14 +362,6 @@ function Lane({
         ))}
       </div>
 
-      {action && (
-        <Link
-          href={action.href}
-          className="shrink-0 self-end rounded-xl bg-orange-500 px-3 py-1.5 text-sm font-bold text-white shadow-[0_2px_0_rgb(194,65,12)] transition hover:bg-orange-600 sm:self-auto"
-        >
-          {action.label} →
-        </Link>
-      )}
     </div>
   );
 }

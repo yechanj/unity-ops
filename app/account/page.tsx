@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { AppHeader } from "@/components/AppHeader";
+import { AdminHeader } from "@/components/AdminHeader";
 import { StoreHeader } from "@/components/StoreHeader";
 import { getProfile } from "@/lib/auth";
 import { isUnread, loadThreads } from "@/lib/comments";
@@ -10,13 +10,9 @@ export default async function AccountPage() {
   if (!profile || !profile.active) redirect("/login");
   const header =
     profile.role === "admin" ? (
-      <AppHeader
-        title={profile.store_name}
-        subtitle={profile.store_code}
-        links={[
-          { href: "/admin", label: "상품 관리" },
-          { href: "/admin/stores", label: "매장 계정" },
-        ]}
+      <AdminHeader
+        name={profile.store_name}
+        unread={(await loadThreads()).filter((t) => isUnread(t, "admin")).length}
       />
     ) : (
       <StoreHeader

@@ -43,8 +43,8 @@ export default function LoginPage() {
               <p className="text-xs font-semibold tracking-[0.3em] text-amber-100/90">
                 FRESH · 오늘도 신선하게
               </p>
-              <h1 className="mt-0.5 text-2xl font-extrabold text-white [text-shadow:0_2px_0_rgb(120_53_15)]">
-                🍉 할인차감 인증
+              <h1 className="mt-0.5 whitespace-nowrap text-2xl font-extrabold text-white [text-shadow:0_2px_0_rgb(120_53_15)]">
+                🍉 행사 상품 인증<span className="hidden sm:inline"> 페이지</span>
               </h1>
             </div>
           </div>

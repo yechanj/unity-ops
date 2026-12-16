@@ -99,5 +99,3 @@ export async function loadDayGroups(supabase: SupabaseClient, kind: TaskKind): P
     }))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
-
-export const loadPendingDays = (supabase: SupabaseClient) => loadDayGroups(supabase, "pending");
