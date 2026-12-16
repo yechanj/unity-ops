@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { useOwnerMode } from "@/components/OwnerMode";
 import { formatDateKo, formatDateTimeKo } from "@/lib/date";
 import { parseLedger, type ParsedLedger } from "@/lib/excel";
 import { applyLedger, reapplyLedger, type ActionResult } from "../../actions";
@@ -22,18 +23,21 @@ export function LedgerPanel({
   storeNames,
   ledger,
   pendingCount,
+  manualCount,
 }: {
   itemId: number;
   eventDate: string;
   storeNames: string[];
   ledger: LedgerInfo | null;
   pendingCount: number;
+  manualCount: number;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<{ fileName: string; parsed: ParsedLedger } | null>(null);
   const [reading, setReading] = useState(false);
   const [result, setResult] = useState<ActionResult | null>(null);
   const [pending, startTransition] = useTransition();
+  const owner = useOwnerMode();
 
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -70,6 +74,8 @@ export function LedgerPanel({
     preview && preview.parsed.orderDates.some((d) => d !== eventDate)
       ? preview.parsed.orderDates
       : null;
+
+  if (!owner) return null;
 
   return (
     <section className="card space-y-3">
@@ -156,6 +162,12 @@ export function LedgerPanel({
             </p>
           )}
           {ledger && <p className="text-xs text-slate-600">기존 원장은 이 파일로 교체됩니다.</p>}
+          {manualCount > 0 && (
+            <p className="text-xs text-slate-600">
+              직접 입력한 결제수량 {manualCount}곳도 원장 수량으로 바뀝니다. (이미 인증완료/보류로 바뀐 상태는
+              그대로)
+            </p>
+          )}
           <div className="flex gap-2">
             <button
               type="button"

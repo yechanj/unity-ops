@@ -174,71 +174,110 @@ export function StoreForm({
 
   return (
     <div className="space-y-4">
-      {existing && (
-        <div
-          className={`rounded-lg px-3 py-2 text-sm ${
-            locked ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"
-          }`}
-        >
-          {locked
-            ? canEdit
-              ? "관리자가 확인한 상품은 수정할 수 없습니다. 다른 상품은 체크하고 판매가를 입력해 추가 등록할 수 있습니다."
-              : "모든 상품을 관리자가 확인하여 수정할 수 없습니다."
-            : `제출 완료 (${formatDateTimeKo(existing.updatedAt)}) · 관리자 확인 전까지 수정할 수 있습니다.`}
+      <section className="card space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-bold">
+            행사 상품
+            <span className="ml-1.5 text-sm font-medium tabular-nums text-slate-400">
+              {checked.size}/{items.length}
+            </span>
+          </h2>
+          {existing && !locked && (
+            <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+              ✓ 제출 {formatDateTimeKo(existing.updatedAt)}
+            </span>
+          )}
         </div>
-      )}
+        <ul className="space-y-2">
+          {items.map((item) => {
+            const isChecked = checked.has(item.id);
+            const status = statusById.get(item.id);
+            const itemLocked = isItemLocked(item.id);
+            return (
+              <li
+                key={item.id}
+                className={`flex items-center gap-3 rounded-xl border-2 py-2.5 pl-3 pr-2.5 transition ${
+                  itemLocked
+                    ? "border-slate-100 bg-slate-50/70"
+                    : isChecked
+                      ? "border-orange-300 bg-orange-50/70"
+                      : "border-slate-100 bg-white hover:border-amber-200"
+                }`}
+              >
+                <label
+                  className={`flex min-w-0 flex-1 items-center gap-3 ${itemLocked ? "" : "cursor-pointer"}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    disabled={itemLocked || busy}
+                    onChange={() => toggleItem(item.id)}
+                    className="peer sr-only"
+                  />
+                  <span
+                    aria-hidden
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition peer-focus-visible:ring-4 peer-focus-visible:ring-orange-100 ${
+                      isChecked
+                        ? itemLocked
+                          ? "border-slate-300 bg-slate-300 text-white"
+                          : "border-orange-500 bg-orange-500 text-white"
+                        : "border-slate-300 bg-white text-transparent"
+                    }`}
+                  >
+                    <svg viewBox="0 0 12 12" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M2.5 6.2 5 8.5l4.5-5" />
+                    </svg>
+                  </span>
+                  <span className="min-w-0">
+                    <span
+                      className={`line-clamp-2 break-keep text-[15px] font-semibold leading-snug ${
+                        isChecked || itemLocked ? "text-amber-950" : "text-slate-600"
+                      }`}
+                    >
+                      {item.name}
+                    </span>
+                    {status && (
+                      <span className="mt-1 block">
+                        <StatusBadge status={status} />
+                      </span>
+                    )}
+                  </span>
+                </label>
 
-      <section className="card space-y-1">
-        <h2 className="mb-2 font-bold">판매한 상품과 판매가</h2>
-        {items.map((item) => {
-          const isChecked = checked.has(item.id);
-          const status = statusById.get(item.id);
-          const itemLocked = isItemLocked(item.id);
-          return (
-            <div
-              key={item.id}
-              className={`flex items-center gap-3 rounded-lg px-2 py-2 ${isChecked ? "bg-orange-50/60" : ""}`}
-            >
-              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={isChecked}
-                  disabled={itemLocked || busy}
-                  onChange={() => toggleItem(item.id)}
-                  className="h-6 w-6 shrink-0 accent-orange-600"
-                />
-                <span className="truncate text-base font-medium">{item.name}</span>
-                {status && <StatusBadge status={status} />}
-              </label>
-              <div className="relative w-32 shrink-0">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="판매가"
-                  value={formatPrice(prices[item.id] ?? "")}
-                  disabled={!isChecked || itemLocked || busy}
-                  onChange={(e) =>
-                    setPrices((p) => ({ ...p, [item.id]: e.target.value.replace(/\D/g, "").slice(0, 9) }))
-                  }
-                  className="input pr-7 text-right tabular-nums disabled:bg-slate-50 disabled:text-slate-400"
-                  aria-label={`${item.name} 판매가`}
-                />
-                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
-                  원
-                </span>
-              </div>
-            </div>
-          );
-        })}
+                {itemLocked ? (
+                  <span className="shrink-0 pr-1 text-base font-bold tabular-nums text-slate-700">
+                    {formatPrice(prices[item.id] ?? "")}
+                    <span className="ml-0.5 text-sm font-medium text-slate-400">원</span>
+                  </span>
+                ) : (
+                  <div className="relative w-28 shrink-0 sm:w-32">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="판매가"
+                      value={formatPrice(prices[item.id] ?? "")}
+                      disabled={!isChecked || busy}
+                      onChange={(e) =>
+                        setPrices((p) => ({ ...p, [item.id]: e.target.value.replace(/\D/g, "").slice(0, 9) }))
+                      }
+                      className={`h-11 w-full rounded-lg border-2 bg-white pl-2 pr-7 text-right text-base font-semibold tabular-nums outline-none transition placeholder:font-normal placeholder:text-slate-300 focus:border-orange-400 focus:ring-4 focus:ring-orange-100 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-slate-100/70 ${
+                        isChecked && !prices[item.id] ? "border-orange-300" : "border-slate-200"
+                      }`}
+                      aria-label={`${item.name} 판매가`}
+                    />
+                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                      원
+                    </span>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       <section className="card space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-bold">인증 사진</h2>
-          <span className="text-sm text-slate-500">
-            {photoCount} / {MAX_PHOTOS}장
-          </span>
-        </div>
+        <h2 className="font-bold">인증 사진</h2>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {keptPhotos.map((p) => (
             <Thumb
@@ -277,9 +316,6 @@ export function StoreForm({
           hidden
           onChange={(e) => addFiles(e.target.files)}
         />
-        <p className="text-xs text-slate-500">
-          여러 상품을 한 번에 찍은 사진도 괜찮습니다. 사진은 자동으로 줄여서 올라갑니다.
-        </p>
       </section>
 
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}

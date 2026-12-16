@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { dateKST, formatDateKo, isValidDate } from "@/lib/date";
+import { threadMarks } from "@/lib/comments";
 import { fetchByIds, loadPendingDays } from "@/lib/pending";
 import { getSignedUrls } from "@/lib/storage";
 import type { Status } from "@/lib/status";
@@ -15,7 +16,7 @@ type PendingRaw = {
   submission: {
     id: number;
     updated_at: string;
-    store: { store_code: string; store_name: string };
+    store: { id: string; store_code: string; store_name: string };
   };
 };
 
@@ -41,7 +42,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
       supabase
         .from("submission_items")
         .select(
-          "id, event_item_id, sale_price, admin_note, submission:submissions!inner(id, updated_at, store:profiles!inner(store_code, store_name))",
+          "id, event_item_id, sale_price, admin_note, submission:submissions!inner(id, updated_at, store:profiles!inner(id, store_code, store_name))",
         )
         .eq("status", "pending")
         .in("event_item_id", chunk)
@@ -97,6 +98,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
       itemId: r.event_item_id,
       itemName: itemName.get(r.event_item_id) ?? "",
       submissionId: r.submission.id,
+      storeId: r.submission.store.id,
       storeCode: r.submission.store.store_code,
       storeName: r.submission.store.store_name,
       salePrice: r.sale_price,
@@ -166,7 +168,9 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
 
       <ReviewBoard
         key={date}
+        date={date}
         dateLabel={formatDateKo(date)}
+        marks={await threadMarks(date)}
         items={reviewItems}
         rows={rows}
         position={index >= 0 ? { index: index + 1, of: rail.length } : null}

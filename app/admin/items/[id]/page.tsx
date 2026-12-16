@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { threadMarks } from "@/lib/comments";
 import { formatDateKo } from "@/lib/date";
 import { getSignedUrls } from "@/lib/storage";
 import type { Status } from "@/lib/status";
@@ -21,7 +22,7 @@ type SubmissionItemRow = {
   };
 };
 
-type LedgerEntry = { store_name: string; store_id: string | null; quantity: number };
+type LedgerEntry = { store_name: string; store_id: string | null; quantity: number; manual: boolean };
 
 type BatchRow = {
   id: number;
@@ -66,7 +67,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
       .order("store_name"),
     supabase
       .from("ledger_entries")
-      .select("store_name, store_id, quantity")
+      .select("store_name, store_id, quantity, manual")
       .eq("event_item_id", itemId),
     supabase
       .from("return_batches")
@@ -91,11 +92,15 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
   const ledger = (ledgerRes.data ?? []) as LedgerEntry[];
   const batches = (batchesRes.data ?? []) as unknown as BatchRow[];
   const ledgerUploaded = !!item.ledger_uploaded_at;
+  const manualCount = ledger.filter((e) => e.manual).length;
 
-  // 결제 수량 (매장 id 기준), 반품 정보 (submission_item id 기준)
+  // 결제 수량 (매장 id 기준, 원장 + 수기 입력), 반품 정보 (submission_item id 기준)
   const paidByStore = new Map<string, number>();
+  const manualStores = new Set<string>();
   for (const e of ledger) {
-    if (e.store_id) paidByStore.set(e.store_id, (paidByStore.get(e.store_id) ?? 0) + e.quantity);
+    if (!e.store_id) continue;
+    paidByStore.set(e.store_id, (paidByStore.get(e.store_id) ?? 0) + e.quantity);
+    if (e.manual) manualStores.add(e.store_id);
   }
   const returnedBy = new Map<number, { batchId: number; date: string }>();
   for (const b of batches) {
@@ -124,7 +129,8 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
     photosBySubmission.set(p.submission_id, list);
   }
 
-  const paidOf = (storeId: string) => (ledgerUploaded ? (paidByStore.get(storeId) ?? 0) : null);
+  // 원장을 올렸으면 없는 지점은 0, 안 올렸으면 수기 입력한 지점만 숫자 (나머지는 미입력)
+  const paidOf = (storeId: string) => paidByStore.get(storeId) ?? (ledgerUploaded ? 0 : null);
 
   // 인증한 매장
   const submittedStoreIds = new Set(submitted.map((r) => r.submission.store.id));
@@ -136,6 +142,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
     return {
       key: `s${r.id}`,
       rowId: r.id,
+      storeId: r.submission.store.id,
       storeCode: r.submission.store.store_code,
       storeName: r.submission.store.store_name,
       salePrice: r.sale_price,
@@ -144,6 +151,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
       submittedAt: r.submission.updated_at,
       photos: photosBySubmission.get(r.submission.id) ?? [],
       paidQty: paidOf(r.submission.store.id),
+      paidManual: manualStores.has(r.submission.store.id),
       returned,
       unregistered: false,
       category,
@@ -158,6 +166,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
     rows.push({
       key: `u${s.id}`,
       rowId: null,
+      storeId: s.id,
       storeCode: s.store_code,
       storeName: s.store_name,
       salePrice: null,
@@ -166,6 +175,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
       submittedAt: null,
       photos: [],
       paidQty: paid,
+      paidManual: manualStores.has(s.id),
       returned: null,
       unregistered: false,
       category: paid ? "paid_only" : "none",
@@ -180,6 +190,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
     rows.push({
       key: `l${e.store_name}`,
       rowId: null,
+      storeId: null,
       storeCode: "",
       storeName: e.store_name,
       salePrice: null,
@@ -188,6 +199,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
       submittedAt: null,
       photos: [],
       paidQty: e.quantity,
+      paidManual: e.manual,
       returned: null,
       unregistered: true,
       category: e.quantity > 0 ? "paid_only" : "none",
@@ -249,6 +261,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
               }
             : null
         }
+        manualCount={manualCount}
         pendingCount={pendingCount}
       />
 
@@ -257,10 +270,11 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
         itemId={item.id}
         itemName={item.name}
         eventDate={item.event_date}
-        ledgerUploaded={ledgerUploaded}
+        hasPaidData={ledger.length > 0}
         defaultUnitPrice={lastBatch?.unit_price ?? null}
         defaultReason={lastBatch?.reason ?? ""}
         initialFilter={filter === "pending" || filter === "ready" ? filter : "all"}
+        marks={await threadMarks(item.event_date)}
       />
 
       <ReturnHistory batches={batchSummaries} />

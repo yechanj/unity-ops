@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { CommentButton, CommentModal } from "@/components/CommentThread";
 import { PhotoViewer } from "@/components/PhotoViewer";
+import type { ThreadMark } from "@/lib/comments";
 import { formatDateTimeKo } from "@/lib/date";
 import { STATUS_LABEL, type Status } from "@/lib/status";
 import { setNote, setStatus } from "../actions";
@@ -12,6 +14,7 @@ export type ReviewRow = {
   itemId: number;
   itemName: string;
   submissionId: number;
+  storeId: string;
   storeCode: string;
   storeName: string;
   salePrice: number;
@@ -23,27 +26,30 @@ export type ReviewRow = {
 
 export type ReviewItem = { id: number; name: string; total: number; done: number };
 
-type Decision = Extract<Status, "verified" | "hold" | "na">; // 미확인 처리 화면의 빠른 버튼
+type Decision = Extract<Status, "verified" | "hold">; // 미확인 처리 화면의 빠른 버튼
 type Mode = "item" | "store";
 
-const DECISIONS: Decision[] = ["verified", "hold", "na"];
+const DECISIONS: Decision[] = ["verified", "hold"];
 const DECISION_STYLE: Record<Decision, string> = {
   verified:
     "bg-emerald-600 text-white shadow-[0_2px_0_rgb(4,120,87)] hover:bg-emerald-500 active:translate-y-px active:shadow-none",
   hold: "bg-white text-amber-800 ring-1 ring-amber-300 hover:bg-amber-50",
-  na: "bg-white text-rose-600 ring-1 ring-rose-300 hover:bg-rose-50",
 };
-const DECISION_ICON: Record<Decision, string> = { verified: "✓", hold: "⏸", na: "✕" };
+const DECISION_ICON: Record<Decision, string> = { verified: "✓", hold: "⏸" };
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
 export function ReviewBoard({
+  date,
   dateLabel,
+  marks,
   items,
   rows,
   position,
   nextDate,
 }: {
+  date: string;
   dateLabel: string;
+  marks: Record<string, ThreadMark>;
   items: ReviewItem[];
   rows: ReviewRow[];
   position: { index: number; of: number } | null;
@@ -55,6 +61,7 @@ export function ReviewBoard({
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [viewer, setViewer] = useState<{ photos: string[]; title: string } | null>(null);
   const [toast, setToast] = useState<{ text: string; undo?: number[]; error?: boolean } | null>(null);
+  const [chat, setChat] = useState<{ storeId: string; storeName: string } | null>(null);
   const [busy, startTransition] = useTransition();
 
   // 알림은 잠시 뒤 사라짐
@@ -280,6 +287,13 @@ export function ReviewBoard({
                           onNote={(n) => saveNote(r.id, n)}
                           onPhotos={() => openPhotos(r, `${r.storeName} · ${r.itemName} ${won(r.salePrice)}`)}
                           showPhoto
+                          comment={
+                            <CommentButton
+                              label={r.storeName}
+                              mark={marks[r.storeId]}
+                              onClick={() => setChat({ storeId: r.storeId, storeName: r.storeName })}
+                            />
+                          }
                         />
                       ))}
                     </div>
@@ -298,6 +312,12 @@ export function ReviewBoard({
                       checked={ids.every((id) => selected.has(id))}
                       onCheck={() => toggle(ids)}
                       right={
+                        <span className="flex items-center gap-2">
+                        <CommentButton
+                          label={first.storeName}
+                          mark={marks[first.storeId]}
+                          onClick={() => setChat({ storeId: first.storeId, storeName: first.storeName })}
+                        />
                         <button
                           type="button"
                           disabled={busy}
@@ -306,6 +326,7 @@ export function ReviewBoard({
                         >
                           ✓ {ids.length}건 모두 인증완료
                         </button>
+                        </span>
                       }
                     />
                     {first.photos.length > 0 ? (
@@ -404,6 +425,15 @@ export function ReviewBoard({
       </div>
 
       {viewer && <PhotoViewer photos={viewer.photos} title={viewer.title} onClose={() => setViewer(null)} />}
+      {chat && (
+        <CommentModal
+          storeId={chat.storeId}
+          date={date}
+          title={`${chat.storeName} · ${dateLabel}`}
+          unread={marks[chat.storeId]?.unread}
+          onClose={() => setChat(null)}
+        />
+      )}
     </div>
   );
 }
@@ -520,7 +550,8 @@ function RowCard({
   onNote,
   onPhotos,
   showPhoto,
-}: RowProps & { title: string; subtitle: string; onPhotos: () => void; showPhoto: boolean }) {
+  comment,
+}: RowProps & { title: string; subtitle: string; onPhotos: () => void; showPhoto: boolean; comment?: ReactNode }) {
   return (
     <div
       className={`flex flex-col gap-3 rounded-2xl bg-white p-3 shadow-[0_6px_20px_-14px_rgba(146,64,14,0.4)] ring-1 transition ${
@@ -567,6 +598,7 @@ function RowCard({
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
             <span>{formatDateTimeKo(row.submittedAt)} 제출</span>
             {row.late && <LateBadge />}
+            {comment && <span className="ml-auto">{comment}</span>}
           </div>
         </div>
       </div>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { signOut } from "@/app/login/actions";
 import { Awning } from "./Awning";
 
-type NavLink = { href: string; label: string };
+type NavLink = { href: string; label: string; badge?: number };
 
 export function AppHeader({
   title,
@@ -32,6 +32,11 @@ export function AppHeader({
               className="rounded-full px-3 py-1.5 font-medium text-amber-900/80 hover:bg-amber-100 hover:text-amber-950"
             >
               {l.label}
+              {!!l.badge && (
+                <span className="ml-1 rounded-full bg-rose-500 px-1.5 text-xs font-bold leading-5 text-white tabular-nums">
+                  {l.badge}
+                </span>
+              )}
             </Link>
           ))}
           <form action={signOut}>

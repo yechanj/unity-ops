@@ -1,30 +1,32 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { CommentButton, CommentModal } from "@/components/CommentThread";
+import { useOwnerMode } from "@/components/OwnerMode";
 import { PhotoViewer } from "@/components/PhotoViewer";
-import { StatusBadge } from "@/components/StatusBadge";
-import { formatDateTimeKo } from "@/lib/date";
+import type { ThreadMark } from "@/lib/comments";
+import { formatDateKo, formatDateTimeKo } from "@/lib/date";
 import { downloadReturnExcel } from "@/lib/excel";
 import { STATUSES, STATUS_LABEL, STATUS_STYLE, type Status } from "@/lib/status";
-import { createReturnBatch, setNote, setStatus } from "../../actions";
+import { createReturnBatch, setNote, setPaidQuantity, setStatus } from "../../actions";
 
 // 화면 구분: 상태 + 원장 결제 + 반품 여부를 합친 것
-export type Category = "pending" | "ready" | "returned" | "hold" | "na" | "paid_only" | "none";
+export type Category = "pending" | "ready" | "returned" | "hold" | "paid_only" | "none";
 
 const CATEGORY_LABEL: Record<Category, string> = {
   pending: "미확인",
   ready: "인증완료", // 인증완료 + 아직 반품 안 함
   returned: "반품완료",
   hold: "보류",
-  na: "해당없음",
   paid_only: "결제O·미인증",
   none: "미제출",
 };
-const FILTER_ORDER: Category[] = ["pending", "ready", "returned", "hold", "na", "paid_only"];
+const FILTER_ORDER: Category[] = ["pending", "ready", "returned", "hold", "paid_only"];
 
 export type Row = {
   key: string;
   rowId: number | null; // null = 인증 안 함
+  storeId: string | null; // null = 앱 미등록 거래처
   storeCode: string;
   storeName: string;
   salePrice: number | null;
@@ -32,7 +34,8 @@ export type Row = {
   note: string;
   submittedAt: string | null;
   photos: string[];
-  paidQty: number | null; // null = 원장 미업로드
+  paidQty: number | null; // null = 원장 미업로드 + 수기 입력 없음
+  paidManual: boolean; // 원장이 아니라 직접 입력한 수량
   returned: { batchId: number; date: string } | null; // 반품 엑셀로 반품한 건 (반품 취소 전 상태 변경 불가)
   unregistered: boolean; // 원장에만 있고 앱 계정 없음
   category: Category;
@@ -48,30 +51,34 @@ export function ItemTable({
   itemId,
   itemName,
   eventDate,
-  ledgerUploaded,
+  hasPaidData,
   defaultUnitPrice,
   defaultReason,
   initialFilter = "all",
+  marks,
 }: {
   rows: Row[];
   itemId: number;
   itemName: string;
   eventDate: string;
-  ledgerUploaded: boolean;
+  hasPaidData: boolean; // 원장 또는 수기 입력이 하나라도 있음
   defaultUnitPrice: number | null;
   defaultReason: string;
   initialFilter?: "all" | "pending" | "ready";
+  marks: Record<string, ThreadMark>;
 }) {
   const [filter, setFilter] = useState<Filter>(initialFilter);
   const [query, setQuery] = useState("");
   const [showUnsubmitted, setShowUnsubmitted] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [viewer, setViewer] = useState<Row | null>(null);
+  const [chat, setChat] = useState<Row | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [unitPrice, setUnitPrice] = useState(defaultUnitPrice === null ? "" : String(defaultUnitPrice));
   const [reason, setReason] = useState(defaultReason);
   const [pending, startTransition] = useTransition();
+  const owner = useOwnerMode();
 
   const counts = useMemo(() => {
     const c = Object.fromEntries(
@@ -214,8 +221,20 @@ export function ItemTable({
       r.rowId !== null && <span className="text-xs text-slate-400">없음</span>
     );
 
+  // 등록된 매장은 결제수량을 직접 입력 (반품된 지점은 고정)
   const paidCell = (r: Row) =>
-    r.paidQty === null ? (
+    r.storeId && !r.returned ? (
+      <span className="inline-flex items-center gap-1">
+        {r.paidManual && <span className="text-[10px] text-violet-600">수기</span>}
+        <PaidInput
+          key={`${r.paidQty}`}
+          initial={r.paidQty}
+          label={r.storeName}
+          disabled={pending}
+          onSave={(q) => run(() => setPaidQuantity(itemId, r.storeId!, q))}
+        />
+      </span>
+    ) : r.paidQty === null ? (
       <span className="text-slate-300">-</span>
     ) : r.paidQty > 0 ? (
       <b>{r.paidQty}</b>
@@ -255,6 +274,11 @@ export function ItemTable({
       </select>
     );
 
+  const commentCell = (r: Row) =>
+    r.storeId && (
+      <CommentButton label={r.storeName} mark={marks[r.storeId]} onClick={() => setChat(r)} />
+    );
+
   const rowTone = (r: Row) =>
     r.rowId === null
       ? r.category === "paid_only"
@@ -270,13 +294,13 @@ export function ItemTable({
         <h1 className="text-2xl font-bold">{itemName}</h1>
         <span className="text-sm text-slate-500">
           인증 {submittedCount}곳
-          {ledgerUploaded && ` · 결제O·미인증 ${counts.paid_only}곳`}
+          {hasPaidData && ` · 결제O·미인증 ${counts.paid_only}곳`}
         </span>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         {chip("all", "전체", rows.length - (showUnsubmitted ? 0 : counts.none))}
-        {FILTER_ORDER.filter((c) => c !== "paid_only" || ledgerUploaded).map((c) =>
+        {FILTER_ORDER.filter((c) => c !== "paid_only" || hasPaidData).map((c) =>
           chip(c, CATEGORY_LABEL[c], counts[c]),
         )}
         <label className="ml-1 inline-flex cursor-pointer items-center gap-1.5 text-sm">
@@ -316,7 +340,7 @@ export function ItemTable({
         </button>
       </div>
 
-      {ledgerUploaded && (
+      {owner && hasPaidData && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200">
           <span className="text-sm font-semibold text-emerald-900">일괄반품</span>
           <button
@@ -417,9 +441,10 @@ export function ItemTable({
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-sm">
                 {statusCell(r)}
-                {r.paidQty !== null && (
+                {(r.storeId || r.paidQty !== null) && (
                   <span className="text-xs text-slate-600">결제수량 {paidCell(r)}</span>
                 )}
+                <span className="ml-auto">{commentCell(r)}</span>
               </div>
               {r.rowId !== null && (
                 <NoteInput
@@ -456,12 +481,13 @@ export function ItemTable({
               <th className="px-3 py-2 text-right">결제수량</th>
               <th className="px-3 py-2">상태</th>
               <th className="px-3 py-2">메모</th>
+              <th className="w-14 px-3 py-2">코멘트</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {visible.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-3 py-10 text-center text-slate-400">
+                <td colSpan={10} className="px-3 py-10 text-center text-slate-400">
                   표시할 매장이 없습니다.
                 </td>
               </tr>
@@ -506,24 +532,27 @@ export function ItemTable({
                     />
                   )}
                 </td>
+                <td className="px-3 py-2">{commentCell(r)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <p className="text-xs text-slate-500">
-        상태를 <StatusBadge status="pending" /> 이외로 바꾸면 해당 매장은 그 상품 인증을 더 이상 수정할 수
-        없습니다. 반품 엑셀을 받으면 자동으로 <StatusBadge status="returned" />가 되고, 엑셀 없이 직접
-        반품완료로 바꿀 수도 있습니다. 반품 엑셀로 반품된 지점(날짜 표시)의 상태를 바꾸려면 아래 반품
-        내역에서 먼저 반품을 취소하세요.
-      </p>
-
       {viewer && (
         <PhotoViewer
           photos={viewer.photos}
           title={`${viewer.storeName} · ${itemName} ${viewer.salePrice?.toLocaleString("ko-KR")}원`}
           onClose={() => setViewer(null)}
+        />
+      )}
+      {chat?.storeId && (
+        <CommentModal
+          storeId={chat.storeId}
+          date={eventDate}
+          title={`${chat.storeName} · ${formatDateKo(eventDate)}`}
+          unread={marks[chat.storeId]?.unread}
+          onClose={() => setChat(null)}
         />
       )}
     </div>
@@ -542,6 +571,42 @@ function NoteInput({ initial, onSave }: { initial: string; onSave: (note: string
       }}
       placeholder="메모"
       className="w-full min-w-32 rounded-lg border border-slate-200 px-2 py-1.5 text-base hover:border-slate-300 focus:border-orange-400 focus:outline-none md:rounded md:border-transparent md:py-1 md:text-sm"
+    />
+  );
+}
+
+function PaidInput({
+  initial,
+  label,
+  disabled,
+  onSave,
+}: {
+  initial: number | null;
+  label: string;
+  disabled: boolean;
+  onSave: (quantity: number | null) => void;
+}) {
+  const start = initial === null ? "" : String(initial);
+  const [value, setValue] = useState(start);
+  return (
+    <input
+      inputMode="numeric"
+      value={value}
+      disabled={disabled}
+      onChange={(e) => setValue(e.target.value.replace(/\D/g, "").slice(0, 6))}
+      onBlur={() => value !== start && onSave(value === "" ? null : Number(value))}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+        if (e.key === "Escape") {
+          setValue(start);
+          e.currentTarget.blur();
+        }
+      }}
+      placeholder="-"
+      aria-label={`${label} 결제수량`}
+      className={`w-14 rounded border border-slate-200 px-1.5 py-1 text-right text-base tabular-nums hover:border-slate-300 focus:border-orange-400 focus:outline-none md:text-sm ${
+        value === "0" ? "text-rose-500" : value ? "font-bold" : ""
+      }`}
     />
   );
 }

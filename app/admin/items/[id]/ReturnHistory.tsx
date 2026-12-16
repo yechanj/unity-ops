@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useOwnerMode } from "@/components/OwnerMode";
 import { formatDateKo } from "@/lib/date";
 import { downloadReturnExcel } from "@/lib/excel";
 import { cancelReturnBatch, getReturnExport, type ActionResult } from "../../actions";
@@ -17,8 +18,9 @@ export type BatchSummary = {
 export function ReturnHistory({ batches }: { batches: BatchSummary[] }) {
   const [result, setResult] = useState<ActionResult | null>(null);
   const [pending, startTransition] = useTransition();
+  const owner = useOwnerMode();
 
-  if (batches.length === 0) return null;
+  if (!owner || batches.length === 0) return null;
 
   function redownload(id: number) {
     startTransition(async () => {

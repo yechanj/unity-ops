@@ -224,6 +224,25 @@ export async function reapplyLedger(itemId: number): Promise<ActionResult> {
   return done(`다시 대조했습니다: ${summaryText(data as LedgerSummary)}`);
 }
 
+// 결제수량 수기 입력 (원장 없이 눈으로 확인한 경우). null = 입력 지우기
+export async function setPaidQuantity(
+  itemId: number,
+  storeId: string,
+  quantity: number | null,
+): Promise<ActionResult> {
+  if (quantity !== null && (!Number.isInteger(quantity) || quantity < 0 || quantity > 100000)) {
+    return { error: "결제수량은 0 이상의 숫자로 입력해 주세요." };
+  }
+  const { supabase } = await adminClient();
+  const { error } = await supabase.rpc("set_paid_quantity", {
+    p_item_id: itemId,
+    p_store_id: storeId,
+    p_quantity: quantity,
+  });
+  if (error) return { error: error.message };
+  return done();
+}
+
 // ---------------- 일괄반품 ----------------
 
 export type ReturnResult = ActionResult & { export?: ReturnExport };

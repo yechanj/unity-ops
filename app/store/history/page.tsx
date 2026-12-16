@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/StatusBadge";
 import { requireRole } from "@/lib/auth";
+import { isUnread, loadThreads } from "@/lib/comments";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateKo } from "@/lib/date";
 import type { Status } from "@/lib/status";
@@ -24,6 +25,7 @@ export default async function HistoryPage() {
     .order("event_date", { ascending: false })
     .limit(60);
   const rows = (data ?? []) as unknown as HistoryRow[];
+  const threads = new Map((await loadThreads()).map((t) => [t.event_date, t]));
 
   return (
     <div className="space-y-3">
@@ -33,7 +35,17 @@ export default async function HistoryPage() {
         <Link key={r.id} href={`/store?date=${r.event_date}`} className="card block hover:ring-orange-300">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-bold">{formatDateKo(r.event_date)}</span>
-            <span className="text-xs text-slate-500">사진 {r.photos[0]?.count ?? 0}장</span>
+            <span className="flex items-center gap-2 text-xs text-slate-500">
+              {threads.has(r.event_date) && (
+                <span className="relative rounded-full bg-amber-50 px-2 py-0.5 text-amber-900 ring-1 ring-amber-300">
+                  💬 {threads.get(r.event_date)!.total}
+                  {isUnread(threads.get(r.event_date)!, "store") && (
+                    <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
+                  )}
+                </span>
+              )}
+              사진 {r.photos[0]?.count ?? 0}장
+            </span>
           </div>
           <ul className="space-y-1">
             {[...r.items]
