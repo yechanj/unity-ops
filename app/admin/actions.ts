@@ -71,17 +71,45 @@ export async function renameItem(id: number, name: string): Promise<ActionResult
   return done();
 }
 
+// 잘못 올린 상품 삭제: 이 상품의 환급 내역·인증 내역도 함께 지운다.
+// 사진은 날짜별 제출 단위라, 그날 다른 상품 인증이 남지 않은 매장의 제출(사진 포함)만 지운다.
 export async function deleteItem(id: number): Promise<ActionResult> {
   const { supabase } = await adminClient();
-  const { error } = await supabase.from("event_items").delete().eq("id", id);
-  if (error) {
-    return {
-      error:
-        error.code === "23001" || error.code === "23503"
-          ? "이미 이 상품으로 인증한 매장이 있어 삭제할 수 없습니다. (이름 수정은 가능)"
-          : error.message,
-    };
+
+  const { error: e1 } = await supabase.from("return_batches").delete().eq("event_item_id", id);
+  if (e1) return { error: e1.message };
+
+  const { data: deleted, error: e2 } = await supabase
+    .from("submission_items")
+    .delete()
+    .eq("event_item_id", id)
+    .select("submission_id");
+  if (e2) return { error: e2.message };
+
+  const subIds = [...new Set((deleted ?? []).map((r) => r.submission_id as number))];
+  for (let i = 0; i < subIds.length; i += 200) {
+    const chunk = subIds.slice(i, i + 200);
+    const { data: left } = await supabase
+      .from("submission_items")
+      .select("submission_id")
+      .in("submission_id", chunk);
+    const nonEmpty = new Set((left ?? []).map((r) => r.submission_id as number));
+    const empty = chunk.filter((sid) => !nonEmpty.has(sid));
+    if (empty.length === 0) continue;
+    const { data: photos } = await supabase
+      .from("submission_photos")
+      .select("storage_path")
+      .in("submission_id", empty);
+    const { error: e3 } = await supabase.from("submissions").delete().in("id", empty);
+    if (e3) return { error: e3.message };
+    await removePhotos(
+      supabase,
+      (photos ?? []).map((p) => p.storage_path as string),
+    );
   }
+
+  const { error } = await supabase.from("event_items").delete().eq("id", id);
+  if (error) return { error: error.message };
   return done();
 }
 
@@ -130,6 +158,30 @@ export async function setStatus(rowIds: number[], status: string): Promise<Actio
   if (!isStatus(status)) return { error: "상태 값이 올바르지 않습니다." };
   if (rowIds.length === 0) return { error: "선택된 매장이 없습니다." };
   const { supabase } = await adminClient();
+  // 환급 엑셀로 환급된 지점을 다른 상태로 바꾸면 그 지점만 환급 내역에서 뺀다 (DB 가 환급 건의 상태 변경을 막음)
+  if (status !== "returned") {
+    const { data: refunded, error: e1 } = await supabase
+      .from("return_batch_items")
+      .select("batch_id")
+      .in("submission_item_id", rowIds);
+    if (e1) return { error: e1.message };
+    if (refunded && refunded.length > 0) {
+      const { error: e2 } = await supabase
+        .from("return_batch_items")
+        .delete()
+        .in("submission_item_id", rowIds);
+      if (e2) return { error: e2.message };
+      // 지점이 하나도 안 남은 환급 내역은 삭제
+      const batchIds = [...new Set(refunded.map((r) => r.batch_id as number))];
+      const { data: left } = await supabase
+        .from("return_batch_items")
+        .select("batch_id")
+        .in("batch_id", batchIds);
+      const nonEmpty = new Set((left ?? []).map((r) => r.batch_id as number));
+      const empty = batchIds.filter((id) => !nonEmpty.has(id));
+      if (empty.length > 0) await supabase.from("return_batches").delete().in("id", empty);
+    }
+  }
   const { error } = await supabase.from("submission_items").update({ status }).in("id", rowIds);
   if (error) return { error: error.message };
   return done();

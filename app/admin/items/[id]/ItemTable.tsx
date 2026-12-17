@@ -36,7 +36,7 @@ export type Row = {
   photos: string[];
   paidQty: number | null; // null = 원장 미업로드 + 수기 입력 없음
   paidManual: boolean; // 원장이 아니라 직접 입력한 수량
-  returned: { batchId: number; date: string } | null; // 환급 엑셀로 환급한 건 (환급 취소 전 상태 변경 불가)
+  returned: { batchId: number; date: string } | null; // 환급 엑셀로 환급한 건 (다른 상태로 바꾸면 환급 내역에서 빠짐)
   unregistered: boolean; // 원장에만 있고 앱 계정 없음
   category: Category;
 };
@@ -98,7 +98,7 @@ export function ItemTable({
     const q = query.trim().toLowerCase();
     return !q || r.storeName.toLowerCase().includes(q) || r.storeCode.toLowerCase().includes(q);
   });
-  const selectable = (r: Row) => r.rowId !== null && !r.returned;
+  const selectable = (r: Row) => r.rowId !== null;
   const visibleIds = visible.filter(selectable).map((r) => r.rowId!);
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
   const selectedRows = rows.filter((r) => r.rowId !== null && selected.has(r.rowId));
@@ -120,6 +120,20 @@ export function ItemTable({
         setError(e instanceof Error ? e.message : "오류가 발생했습니다.");
       }
     });
+  }
+
+  // 환급완료를 다른 상태로 되돌릴 때는 한 번 더 확인
+  function changeStatus(ids: number[], status: Status, after?: () => void) {
+    if (status !== "returned") {
+      const refunded = rows.filter((r) => r.status === "returned" && ids.includes(r.rowId!));
+      if (
+        refunded.length > 0 &&
+        !confirm(`환급완료된 ${refunded.length}곳을 '${STATUS_LABEL[status]}'(으)로 바꿀까요?`)
+      ) {
+        return;
+      }
+    }
+    run(() => setStatus(ids, status), after);
   }
 
   function toggle(id: number) {
@@ -251,27 +265,27 @@ export function ItemTable({
       >
         {CATEGORY_LABEL[r.category]}
       </span>
-    ) : r.returned ? (
-      <span
-        className="whitespace-nowrap rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white"
-        title={`${r.returned.date} 일괄환급`}
-      >
-        환급완료 {shortDate(r.returned.date)}
-      </span>
     ) : (
-      <select
-        value={r.status!}
-        disabled={pending}
-        onChange={(e) => run(() => setStatus([r.rowId!], e.target.value))}
-        className={`rounded-full px-2.5 py-1 text-base font-semibold ring-1 md:px-2 md:text-xs ${STATUS_STYLE[r.status!]}`}
-        aria-label={`${r.storeName} 상태`}
-      >
-        {STATUSES.map((s) => (
-          <option key={s} value={s} className="bg-white text-slate-900">
-            {STATUS_LABEL[s]}
-          </option>
-        ))}
-      </select>
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <select
+          value={r.status!}
+          disabled={pending}
+          onChange={(e) => changeStatus([r.rowId!], e.target.value as Status)}
+          className={`rounded-full px-2.5 py-1 text-base font-semibold ring-1 md:px-2 md:text-xs ${STATUS_STYLE[r.status!]}`}
+          aria-label={`${r.storeName} 상태`}
+        >
+          {STATUSES.map((s) => (
+            <option key={s} value={s} className="bg-white text-slate-900">
+              {STATUS_LABEL[s]}
+            </option>
+          ))}
+        </select>
+        {r.returned && (
+          <span className="text-xs text-emerald-700" title={`${r.returned.date} 일괄환급`}>
+            {shortDate(r.returned.date)}
+          </span>
+        )}
+      </span>
     );
 
   const commentCell = (r: Row) =>
@@ -328,7 +342,7 @@ export function ItemTable({
               key={s}
               type="button"
               disabled={pending || selected.size === 0}
-              onClick={() => run(() => setStatus([...selected], s), () => setSelected(new Set()))}
+              onClick={() => changeStatus([...selected], s, () => setSelected(new Set()))}
               className={`btn px-3 py-1.5 ring-1 ${STATUS_STYLE[s]}`}
             >
               {STATUS_LABEL[s]}

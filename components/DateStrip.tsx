@@ -60,7 +60,9 @@ export function DateStrip({
     const scroller = scrollerRef.current;
     const cell = scroller?.querySelector<HTMLElement>(`[data-date="${target}"]`);
     if (!scroller || !cell) return;
-    const left = cell.offsetLeft - (scroller.clientWidth - cell.offsetWidth) / 2;
+    // offsetLeft 는 띠가 아니라 바깥 요소 기준이라 화면이 넓을수록 왼쪽으로 치우침 → 띠 기준 위치로 계산
+    const cellLeft = cell.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
+    const left = cellLeft - (scroller.clientWidth - cell.offsetWidth) / 2;
     scroller.scrollTo({ left, behavior: scroller.dataset.ready ? "smooth" : "instant" });
     scroller.dataset.ready = "1";
   }, [target, start]);

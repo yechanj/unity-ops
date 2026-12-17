@@ -209,7 +209,13 @@ export function ItemCard({
                 type="button"
                 className={`${iconBtn} hover:bg-rose-50 hover:text-rose-600`}
                 disabled={pending}
-                onClick={() => confirm(`'${name}' 상품을 삭제할까요?`) && run(() => deleteItem(id))}
+                onClick={() =>
+                  confirm(
+                    total > 0
+                      ? `'${name}' 상품을 삭제할까요?\n이 상품으로 인증한 ${total}곳의 인증 내역도 함께 삭제되고 되돌릴 수 없습니다.`
+                      : `'${name}' 상품을 삭제할까요?`,
+                  ) && run(() => deleteItem(id))
+                }
                 aria-label="삭제"
               >
                 <Icon d="M4.5 6h11M8 6V4.5h4V6M6 6l.7 9.5a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L14 6" />

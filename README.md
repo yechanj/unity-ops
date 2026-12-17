@@ -47,13 +47,13 @@
 ### 2. 테스트 계정 만들기 & 실행
 ```bash
 npm install
-npm run seed      # 테스트 계정 + 오늘 날짜 샘플 상품(딸기/바나나15입/귤1kg)
+SEED_ADMIN_PASSWORD=<관리자 비밀번호> npm run seed   # 테스트 계정 + 오늘 날짜 샘플 상품(딸기/바나나15입/귤1kg)
 npm run dev       # http://localhost:3000
 ```
 
 | 매장코드 | 비밀번호 | 구분 |
 | --- | --- | --- |
-| 1234 | 1234 | 관리자 |
+| admin | (`SEED_ADMIN_PASSWORD` 로 지정) | 관리자 |
 | test01 ~ test03 | test1234 | 매장 |
 
 > 실제 운영 전에 관리자 비밀번호를 꼭 바꾸세요 (`/account`).

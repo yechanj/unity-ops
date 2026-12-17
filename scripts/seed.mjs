@@ -15,7 +15,8 @@ const supabase = createClient(url, secret, {
 const EMAIL_DOMAIN = "stores.example.com"; // lib/account.ts 와 같아야 함
 const PASSWORD_PREFIX = "dv-"; // lib/account.ts 의 AUTH_PASSWORD_PREFIX 와 같아야 함
 const ACCOUNTS = [
-  { code: "1234", name: "관리자", role: "admin", password: "1234" },
+  // 관리자 비밀번호는 저장소에 남기지 않음: 새 DB 에 처음 만들 때만 SEED_ADMIN_PASSWORD 로 지정
+  { code: "admin", name: "관리자", role: "admin", password: process.env.SEED_ADMIN_PASSWORD },
   { code: "test01", name: "테스트매장1", role: "store", password: "test1234" },
   { code: "test02", name: "테스트매장2", role: "store", password: "test1234" },
   { code: "test03", name: "테스트매장3", role: "store", password: "test1234" },
@@ -34,6 +35,10 @@ for (const acc of ACCOUNTS) {
   if (existing) {
     console.log(`- ${acc.code}: 이미 있음`);
     if (acc.role === "admin") adminId = existing.id;
+    continue;
+  }
+  if (!acc.password) {
+    console.error(`! ${acc.code}: 비밀번호가 없습니다 (관리자는 SEED_ADMIN_PASSWORD 환경변수 필요)`);
     continue;
   }
   const { data, error } = await supabase.auth.admin.createUser({
