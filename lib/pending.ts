@@ -1,6 +1,6 @@
 // 관리자 할 일을 날짜별 · 상품별로 모은다. (메인 현황 / 미확인 처리 화면 공용)
 //  - pending : 미확인
-//  - ready   : 인증완료했지만 아직 반품하지 않음
+//  - ready   : 인증완료했지만 아직 일괄환급하지 않음
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type TaskKind = "pending" | "ready";
@@ -10,13 +10,13 @@ export type DayItem = {
   name: string;
   sortOrder: number;
   count: number;
-  ledger: boolean; // 원장 업로드 여부 (반품하려면 필요)
+  ledger: boolean; // 원장 업로드 여부 (환급하려면 필요)
 };
 
 export type DayGroup = {
   date: string; // 행사일
   count: number;
-  latestAt: string; // 미확인: 가장 최근 제출 시각 / 반품 대기: 가장 최근 인증완료 시각
+  latestAt: string; // 미확인: 가장 최근 제출 시각 / 환급 대기: 가장 최근 인증완료 시각
   items: DayItem[];
 };
 
@@ -60,7 +60,7 @@ const ITEM = "item:event_items!inner(name, event_date, sort_order, ledger_upload
 const SUB = "submission:submissions!inner(updated_at)";
 
 export async function loadDayGroups(supabase: SupabaseClient, kind: TaskKind): Promise<DayGroup[]> {
-  // 반품 대기 = 상태가 '인증완료' (반품하면 상태가 '반품완료'로 바뀜)
+  // 환급 대기 = 상태가 '인증완료' (일괄환급하면 상태가 '환급완료'로 바뀜)
   const raws = await fetchAll<Raw>((from, to) =>
     supabase
       .from("submission_items")

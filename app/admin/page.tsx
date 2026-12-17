@@ -23,8 +23,8 @@ const KIND = {
     activeBg: "bg-orange-50/70",
   },
   ready: {
-    label: "반품 대기",
-    desc: "인증완료 후 아직 반품하지 않은 건",
+    label: "환급 대기",
+    desc: "인증완료 후 아직 환급하지 않은 건",
     dot: "bg-emerald-500",
     text: "text-emerald-700",
     badge: "bg-emerald-600",
@@ -100,7 +100,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-amber-950">처리 현황</h1>
           <p className="mt-0.5 text-sm text-amber-900/60">
-            날짜별 · 상품별로 남은 미확인과 반품 대기를 한눈에 봅니다.
+            날짜별 · 상품별로 남은 미확인과 환급 대기를 한눈에 봅니다.
           </p>
         </div>
       </div>

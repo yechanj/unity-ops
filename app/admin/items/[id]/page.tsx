@@ -74,7 +74,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
       .select("id, return_date, unit_price, reason, created_at, items:return_batch_items(submission_item_id, quantity)")
       .eq("event_item_id", itemId)
       .order("created_at", { ascending: false }),
-    // 단가/사유 기본값: 가장 최근 반품
+    // 단가/사유 기본값: 가장 최근 환급
     supabase
       .from("return_batches")
       .select("unit_price, reason")
@@ -94,7 +94,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
   const ledgerUploaded = !!item.ledger_uploaded_at;
   const manualCount = ledger.filter((e) => e.manual).length;
 
-  // 결제 수량 (매장 id 기준, 원장 + 수기 입력), 반품 정보 (submission_item id 기준)
+  // 결제 수량 (매장 id 기준, 원장 + 수기 입력), 환급 정보 (submission_item id 기준)
   const paidByStore = new Map<string, number>();
   const manualStores = new Set<string>();
   for (const e of ledger) {
@@ -136,7 +136,7 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/adm
   const submittedStoreIds = new Set(submitted.map((r) => r.submission.store.id));
   const rows: Row[] = submitted.map((r) => {
     const returned = returnedBy.get(r.id) ?? null;
-    // 반품 엑셀로 반품했거나 직접 '반품완료'로 바꾼 건은 반품완료
+    // 환급 엑셀로 환급했거나 직접 '환급완료'로 바꾼 건은 환급완료
     const category: Category =
       returned || r.status === "returned" ? "returned" : r.status === "verified" ? "ready" : r.status;
     return {

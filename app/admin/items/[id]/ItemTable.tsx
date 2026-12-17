@@ -10,13 +10,13 @@ import { downloadReturnExcel } from "@/lib/excel";
 import { STATUSES, STATUS_LABEL, STATUS_STYLE, type Status } from "@/lib/status";
 import { createReturnBatch, setNote, setPaidQuantity, setStatus } from "../../actions";
 
-// 화면 구분: 상태 + 원장 결제 + 반품 여부를 합친 것
+// 화면 구분: 상태 + 원장 결제 + 환급 여부를 합친 것
 export type Category = "pending" | "ready" | "returned" | "hold" | "paid_only" | "none";
 
 const CATEGORY_LABEL: Record<Category, string> = {
   pending: "미확인",
-  ready: "인증완료", // 인증완료 + 아직 반품 안 함
-  returned: "반품완료",
+  ready: "인증완료", // 인증완료 + 아직 일괄환급 안 함
+  returned: "환급완료",
   hold: "보류",
   paid_only: "결제O·미인증",
   none: "미제출",
@@ -36,7 +36,7 @@ export type Row = {
   photos: string[];
   paidQty: number | null; // null = 원장 미업로드 + 수기 입력 없음
   paidManual: boolean; // 원장이 아니라 직접 입력한 수량
-  returned: { batchId: number; date: string } | null; // 반품 엑셀로 반품한 건 (반품 취소 전 상태 변경 불가)
+  returned: { batchId: number; date: string } | null; // 환급 엑셀로 환급한 건 (환급 취소 전 상태 변경 불가)
   unregistered: boolean; // 원장에만 있고 앱 계정 없음
   category: Category;
 };
@@ -134,10 +134,10 @@ export function ItemTable({
   function submitReturn() {
     const price = Number(unitPrice);
     if (!unitPrice || !Number.isInteger(price)) return setError("단가를 입력해 주세요.");
-    if (!reason.trim()) return setError("반품사유를 입력해 주세요.");
+    if (!reason.trim()) return setError("환급사유를 입력해 주세요.");
     if (
       !confirm(
-        `${returnRows.length}곳을 반품 처리하고 일괄반품등록 엑셀을 받을까요?\n단가 ${price.toLocaleString("ko-KR")}원 · 사유 "${reason.trim()}"\n\n받는 즉시 '반품완료'로 표시됩니다.`,
+        `${returnRows.length}곳을 환급 처리하고 일괄환급등록 엑셀을 받을까요?\n단가 ${price.toLocaleString("ko-KR")}원 · 사유 "${reason.trim()}"\n\n받는 즉시 '환급완료'로 표시됩니다.`,
       )
     ) {
       return;
@@ -156,7 +156,7 @@ export function ItemTable({
 
   function exportCsv() {
     const header = [
-      "날짜", "상품", "거래처코드", "상호", "판매가", "결제수량", "구분", "상태", "반품일", "메모", "제출시각", "사진수",
+      "날짜", "상품", "거래처코드", "상호", "판매가", "결제수량", "구분", "상태", "환급일", "메모", "제출시각", "사진수",
     ];
     const lines = visible.map((r) => [
       eventDate,
@@ -166,7 +166,7 @@ export function ItemTable({
       r.salePrice ?? "",
       r.paidQty ?? "",
       CATEGORY_LABEL[r.category],
-      r.category === "returned" ? "반품완료" : r.status ? STATUS_LABEL[r.status] : "",
+      r.category === "returned" ? "환급완료" : r.status ? STATUS_LABEL[r.status] : "",
       r.returned?.date ?? "",
       r.note,
       r.submittedAt ? formatDateTimeKo(r.submittedAt) : "",
@@ -221,7 +221,7 @@ export function ItemTable({
       r.rowId !== null && <span className="text-xs text-slate-400">없음</span>
     );
 
-  // 등록된 매장은 결제수량을 직접 입력 (반품된 지점은 고정)
+  // 등록된 매장은 결제수량을 직접 입력 (환급된 지점은 고정)
   const paidCell = (r: Row) =>
     r.storeId && !r.returned ? (
       <span className="inline-flex items-center gap-1">
@@ -254,9 +254,9 @@ export function ItemTable({
     ) : r.returned ? (
       <span
         className="whitespace-nowrap rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white"
-        title={`${r.returned.date} 반품`}
+        title={`${r.returned.date} 일괄환급`}
       >
-        반품완료 {shortDate(r.returned.date)}
+        환급완료 {shortDate(r.returned.date)}
       </span>
     ) : (
       <select
@@ -342,7 +342,7 @@ export function ItemTable({
 
       {owner && hasPaidData && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200">
-          <span className="text-sm font-semibold text-emerald-900">일괄반품</span>
+          <span className="text-sm font-semibold text-emerald-900">일괄환급</span>
           <button
             type="button"
             className="btn-secondary px-3 py-1.5"
@@ -352,7 +352,7 @@ export function ItemTable({
               setSelected(new Set(readyIds));
             }}
           >
-            반품 가능 전체 선택 ({readyIds.length})
+            환급 가능 전체 선택 ({readyIds.length})
           </button>
           <label className="flex items-center gap-1 text-sm">
             단가
@@ -366,7 +366,7 @@ export function ItemTable({
             원
           </label>
           <label className="flex flex-1 items-center gap-1 text-sm">
-            반품사유
+            환급사유
             <input
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -380,11 +380,11 @@ export function ItemTable({
             disabled={pending || returnRows.length === 0}
             onClick={submitReturn}
           >
-            반품 엑셀 받기 ({returnRows.length}곳)
+            환급 엑셀 받기 ({returnRows.length}곳)
           </button>
           {selectedRows.length > returnRows.length && (
             <p className="w-full text-xs text-emerald-800">
-              선택한 {selectedRows.length}곳 중 인증완료 + 결제 확인된 {returnRows.length}곳만 반품됩니다.
+              선택한 {selectedRows.length}곳 중 인증완료 + 결제 확인된 {returnRows.length}곳만 환급됩니다.
             </p>
           )}
         </div>

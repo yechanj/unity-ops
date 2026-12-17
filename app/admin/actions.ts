@@ -243,7 +243,7 @@ export async function setPaidQuantity(
   return done();
 }
 
-// ---------------- 일괄반품 ----------------
+// ---------------- 일괄환급 ----------------
 
 export type ReturnResult = ActionResult & { export?: ReturnExport };
 
@@ -284,8 +284,8 @@ export async function createReturnBatch(
   reason: string,
 ): Promise<ReturnResult> {
   if (!Number.isInteger(unitPrice) || unitPrice < 0) return { error: "단가를 숫자로 입력해 주세요." };
-  if (!reason.trim()) return { error: "반품사유를 입력해 주세요." };
-  if (submissionItemIds.length === 0) return { error: "반품할 지점을 선택해 주세요." };
+  if (!reason.trim()) return { error: "환급사유를 입력해 주세요." };
+  if (submissionItemIds.length === 0) return { error: "환급할 지점을 선택해 주세요." };
   const { supabase } = await adminClient();
   const { data: batchId, error } = await supabase.rpc("create_return_batch", {
     p_item_id: itemId,
@@ -295,14 +295,14 @@ export async function createReturnBatch(
   });
   if (error) return { error: error.message };
   const exportData = await loadReturnExport(supabase, batchId as number);
-  if (!exportData) return { error: "반품 내역을 불러오지 못했습니다. 반품 내역에서 다시 받아 주세요." };
-  return { ...done(`${exportData.rows.length}곳 반품 처리했습니다.`), export: exportData };
+  if (!exportData) return { error: "환급 내역을 불러오지 못했습니다. 환급 내역에서 다시 받아 주세요." };
+  return { ...done(`${exportData.rows.length}곳 환급 처리했습니다.`), export: exportData };
 }
 
 export async function getReturnExport(batchId: number): Promise<ReturnResult> {
   const { supabase } = await adminClient();
   const exportData = await loadReturnExport(supabase, batchId);
-  if (!exportData) return { error: "반품 내역을 찾을 수 없습니다." };
+  if (!exportData) return { error: "환급 내역을 찾을 수 없습니다." };
   return { export: exportData };
 }
 
@@ -310,5 +310,5 @@ export async function cancelReturnBatch(batchId: number): Promise<ActionResult> 
   const { supabase } = await adminClient();
   const { error } = await supabase.from("return_batches").delete().eq("id", batchId);
   if (error) return { error: error.message };
-  return done("반품을 취소했습니다. 해당 지점은 다시 '인증완료'로 돌아갑니다.");
+  return done("환급을 취소했습니다. 해당 지점은 다시 '인증완료'로 돌아갑니다.");
 }

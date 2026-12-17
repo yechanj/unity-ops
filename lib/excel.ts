@@ -109,7 +109,7 @@ export async function parseLedger(data: ArrayBuffer): Promise<ParsedLedger> {
   };
 }
 
-// ---------------- 일괄반품등록 ----------------
+// ---------------- 일괄환급등록 ----------------
 export type ReturnExport = {
   itemName: string;
   returnDate: string; // YYYY-MM-DD
@@ -119,7 +119,7 @@ export type ReturnExport = {
   rows: { store_name: string; quantity: number }[];
 };
 
-// 양식 열: B 거래처명, I 반품요청일, J 품목코드, N 수량, O 단가, P 반품사유
+// 양식 열: B 거래처명, I 반품요청일, J 품목코드, N 수량, O 단가, P 반품사유 (전산 양식의 실제 열 이름)
 const RETURN_COLS = { store: 2, date: 9, code: 10, qty: 14, price: 15, reason: 16 };
 
 export async function fillReturnTemplate(
@@ -151,12 +151,12 @@ export function returnFileName(data: ReturnExport): string {
   const now = new Date();
   const hhmm =
     String(now.getHours()).padStart(2, "0") + String(now.getMinutes()).padStart(2, "0");
-  return `일괄반품등록_${safeItem}_${data.returnDate.replaceAll("-", "")}-${hhmm}.xlsx`;
+  return `일괄환급등록_${safeItem}_${data.returnDate.replaceAll("-", "")}-${hhmm}.xlsx`;
 }
 
 export async function downloadReturnExcel(data: ReturnExport) {
   const res = await fetch(RETURN_TEMPLATE_URL);
-  if (!res.ok) throw new Error("반품 양식 파일을 불러오지 못했습니다.");
+  if (!res.ok) throw new Error("환급 양식 파일을 불러오지 못했습니다.");
   const buffer = await fillReturnTemplate(await res.arrayBuffer(), data);
   const blob = new Blob([buffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

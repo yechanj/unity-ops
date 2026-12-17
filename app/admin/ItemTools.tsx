@@ -115,7 +115,7 @@ function Icon({ d }: { d: string }) {
   );
 }
 
-// 상품 한 줄: 번호 · 이름(누르면 원장·반품) · 순서/수정/삭제 · 상태 막대
+// 상품 한 줄: 번호 · 이름(누르면 원장·환급) · 순서/수정/삭제 · 상태 막대
 export function ItemCard({
   id,
   name,
@@ -192,7 +192,7 @@ export function ItemCard({
               </span>
               <span className="mt-0.5 block text-xs text-slate-500">
                 제출 <b className="font-semibold tabular-nums text-slate-700">{total}</b>
-                <span className="tabular-nums"> / {storeCount}</span>곳 · 원장·반품 보기 →
+                <span className="tabular-nums"> / {storeCount}</span>곳 · 원장·환급 보기 →
               </span>
             </Link>
             <div className="-mr-1 flex shrink-0 items-center">

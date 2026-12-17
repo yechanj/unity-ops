@@ -6,7 +6,7 @@ export type Status = (typeof STATUSES)[number];
 export const STATUS_LABEL: Record<Status, string> = {
   pending: "미확인",
   verified: "인증완료",
-  returned: "반품완료",
+  returned: "환급완료",
   hold: "보류",
 };
 
@@ -23,10 +23,10 @@ export type DayProgress = "todo" | "progress" | "done";
 export const DAY_PROGRESS_LABEL: Record<DayProgress, string> = {
   todo: "인증 필요",
   progress: "진행 중",
-  done: "반품완료",
+  done: "환급완료",
 };
 
-/** statuses: 그날 제출한 상품 상태들 (제출 없으면 undefined). 반품완료·보류만 남으면 끝난 것으로 본다. */
+/** statuses: 그날 제출한 상품 상태들 (제출 없으면 undefined). 환급완료·보류만 남으면 끝난 것으로 본다. */
 export function dayProgress(hasEvent: boolean, statuses: Status[] | undefined): DayProgress | null {
   if (!statuses) return hasEvent ? "todo" : null;
   return statuses.length > 0 && statuses.every((s) => s === "returned" || s === "hold") ? "done" : "progress";

@@ -38,7 +38,7 @@ export function ReturnHistory({ batches }: { batches: BatchSummary[] }) {
   function cancel(b: BatchSummary) {
     if (
       !confirm(
-        `${formatDateKo(b.returnDate)} 반품(${b.count}곳)을 취소할까요?\n전산에 반품 등록을 하지 않았거나 실패했을 때만 취소하세요.`,
+        `${formatDateKo(b.returnDate)} 환급(${b.count}곳)을 취소할까요?\n전산에 환급 등록을 하지 않았거나 실패했을 때만 취소하세요.`,
       )
     ) {
       return;
@@ -54,7 +54,7 @@ export function ReturnHistory({ batches }: { batches: BatchSummary[] }) {
 
   return (
     <section className="card space-y-2">
-      <h2 className="font-bold">반품 내역</h2>
+      <h2 className="font-bold">환급 내역</h2>
       <ul className="divide-y divide-slate-100">
         {batches.map((b) => (
           <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2 text-sm">
@@ -79,7 +79,7 @@ export function ReturnHistory({ batches }: { batches: BatchSummary[] }) {
                 disabled={pending}
                 onClick={() => cancel(b)}
               >
-                반품 취소
+                환급 취소
               </button>
             </span>
           </li>

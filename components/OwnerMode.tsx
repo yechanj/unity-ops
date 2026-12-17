@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
-// 원장 대조 · 일괄반품 · 반품 내역은 Ctrl+Shift+X 를 눌렀을 때만 보인다.
+// 원장 대조 · 일괄환급 · 환급 내역은 Ctrl+Shift+X 를 눌렀을 때만 보인다.
 // 켜진 상태는 탭을 닫으면 사라지도록 sessionStorage 에 둔다.
 const KEY = "owner-mode";
 const listeners = new Set<() => void>();
