@@ -115,7 +115,7 @@ function Icon({ d }: { d: string }) {
   );
 }
 
-// 상품 한 줄: 번호 · 이름(누르면 원장·환급) · 순서/수정/삭제 · 상태 막대
+// 상품 한 줄: 번호 · 이름(누르면 매장별 상세) · 순서/수정/삭제 · 상태 막대
 export function ItemCard({
   id,
   name,
@@ -124,7 +124,6 @@ export function ItemCard({
   isLast,
   counts,
   storeCount,
-  ledger,
 }: {
   id: number;
   name: string;
@@ -133,7 +132,6 @@ export function ItemCard({
   isLast: boolean;
   counts: Record<Status, number>;
   storeCount: number;
-  ledger: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(name);
@@ -178,21 +176,12 @@ export function ItemCard({
         ) : (
           <>
             <Link href={`/admin/items/${id}`} className="group min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="break-keep text-[17px] font-bold leading-snug text-amber-950 group-hover:text-orange-600">
-                  {name}
-                </span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    ledger ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : "bg-slate-100 text-slate-500"
-                  }`}
-                >
-                  {ledger ? "원장 ✓" : "원장 전"}
-                </span>
+              <span className="block break-keep text-[17px] font-bold leading-snug text-amber-950 group-hover:text-orange-600">
+                {name}
               </span>
               <span className="mt-0.5 block text-xs text-slate-500">
                 제출 <b className="font-semibold tabular-nums text-slate-700">{total}</b>
-                <span className="tabular-nums"> / {storeCount}</span>곳 · 원장·환급 보기 →
+                <span className="tabular-nums"> / {storeCount}</span>곳 · 매장별 보기 →
               </span>
             </Link>
             <div className="-mr-1 flex shrink-0 items-center">

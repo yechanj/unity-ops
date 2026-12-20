@@ -17,7 +17,7 @@ export default async function AdminDay({ searchParams }: PageProps<"/admin/day">
   const [itemsRes, subsRes, storesRes, prevRes, stripRes] = await Promise.all([
     supabase
       .from("event_items")
-      .select("id, name, sort_order, ledger_uploaded_at")
+      .select("id, name, sort_order")
       .eq("event_date", date)
       .order("sort_order")
       .order("id"),
@@ -39,7 +39,6 @@ export default async function AdminDay({ searchParams }: PageProps<"/admin/day">
   const items = (itemsRes.data ?? []) as {
     id: number;
     name: string;
-    ledger_uploaded_at: string | null;
   }[];
   const prevDate = (prevRes.data?.[0]?.event_date as string | undefined) ?? null;
   const storeCount = storesRes.count ?? 0;
@@ -130,7 +129,6 @@ export default async function AdminDay({ searchParams }: PageProps<"/admin/day">
                 isLast={index === items.length - 1}
                 counts={counts.get(item.id) ?? emptyCounts()}
                 storeCount={storeCount}
-                ledger={!!item.ledger_uploaded_at}
               />
             ))}
           </ul>

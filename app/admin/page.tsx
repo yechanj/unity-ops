@@ -350,9 +350,6 @@ function Lane({
             className={`relative z-10 inline-flex items-center gap-1.5 rounded-full py-0.5 pl-2.5 pr-0.5 text-sm font-medium text-amber-950 ring-1 transition ${k.chip}`}
           >
             {item.name}
-            {kind === "ready" && !item.ledger && (
-              <span className="text-[10px] font-semibold text-slate-400">원장 전</span>
-            )}
             <span
               className={`min-w-6 rounded-full px-1.5 text-center text-xs font-bold leading-5 text-white tabular-nums ${k.badge}`}
             >
